@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Simulatore PSM I</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="PSM I">
+<meta name="theme-color" content="#ffd84a">
+
+<meta name="claude:search" content="Simulatore d'esame PSM I basato sulla Scrum Guide 2020, con domande in inglese a risposta singola, multipla e vero/falso. Si sceglie tra esame a tempo da 80 domande in 60 minuti con soglia 85% e allenamento con spiegazione e riferimento alla Guida dopo ogni risposta. Mostra il punteggio per argomento e lo storico dei tentativi. Quiz di certificazione Scrum, tipo mock exam.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#5b6673,#9aa5b1);--line:light-dark(#e3e7eb,#262d35);--card:light-dark(#f4f6f8,#171d24);--y:#ffd84a;--yi:#101418;--ok:light-dark(#1d7f46,#4cc581);--okb:light-dark(#e6f5ec,#13301f);--no:light-dark(#c2362b,#ff7a6e);--nob:light-dark(#fdeceb,#3a1a18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{line-height:1.1;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding:0 18px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.top .wrap{display:flex;align-items:center;gap:12px;min-height:56px}
+.top b{font-weight:800;font-size:17px;flex:1}
+.timer{font-weight:800;font-variant-numeric:tabular-nums;font-size:18px;padding:4px 10px;border-radius:8px;background:var(--card)}
+.timer.warn{background:var(--y);color:var(--yi)}
+.icon{border:0;background:var(--card);border-radius:10px;min-width:44px;height:40px;padding:0 12px;font-weight:700;font-size:14px}
+.bar{height:4px;background:var(--line)}.bar i{display:block;height:100%;background:var(--ink);width:0;transition:width .25s}
+</style>
+<header class="top">
+ <div class="wrap">
+  <button class="icon hide" id="bHome" aria-label="Esci">✕</button>
+  <b id="tTitle">Simulatore PSM I</b>
+  <span class="timer hide" id="tTimer">60:00</span>
+  <button class="icon hide" id="bPause">Pausa</button>
+  <button class="icon hide" id="bGrid">Tutte</button>
+ </div>
+ <div class="bar hide" id="tBar"><i></i></div>
+</header>
+
+<style>
+.hero{padding:28px 0 8px}
+.hero h1{font-size:clamp(34px,9vw,48px);font-weight:800;letter-spacing:-.02em}
+.hero p{color:var(--mut);margin:8px 0 0}
+.kpis{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:10px;margin:22px 0 6px}
+.kpi{background:var(--card);border-radius:14px;padding:14px}
+.kpi.y{background:var(--y);color:var(--yi)}
+.kpi span{display:block;font-size:13px;font-weight:600;opacity:.8}
+.kpi strong{display:block;font-size:30px;font-weight:800;line-height:1.1;margin-top:4px;font-variant-numeric:tabular-nums}
+.sec{padding:22px 0;border-bottom:1px solid var(--line)}
+.sec h2{font-size:22px;font-weight:800;margin-bottom:6px}
+.sec>p{margin:0 0 14px;color:var(--mut)}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:16px;font-weight:800;font-size:17px;background:var(--ink);color:var(--bg);min-height:54px}
+.btn.alt{background:var(--card);color:var(--ink)}
+.btn.y{background:var(--y);color:var(--yi)}
+.btn:disabled{opacity:.4}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.chip{border:1.5px solid var(--line);background:transparent;border-radius:999px;padding:9px 14px;font-weight:700;font-size:14px;min-height:40px}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.lbl{font-size:13px;font-weight:700;color:var(--mut);margin:0 0 8px}
+.tog{display:flex;align-items:center;gap:12px;margin:0 0 16px;font-weight:600}
+.tog input{width:22px;height:22px;accent-color:var(--ink)}
+.resume{background:var(--y);color:var(--yi);border-radius:16px;padding:16px;margin:18px 0 0;display:flex;gap:12px;align-items:center}
+.resume div{flex:1}.resume b{display:block}
+.resume button{border:0;border-radius:12px;padding:12px 16px;font-weight:800;background:var(--yi);color:var(--y)}
+.tb{display:grid;gap:10px}
+.tr{display:grid;grid-template-columns:7.5em 1fr 3.2em;align-items:center;gap:10px;font-size:15px}
+.tr .t{height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.tr .t i{display:block;height:100%;background:var(--ink);border-radius:6px}
+.tr .t i.lo{background:var(--no)}
+.tr em{font-style:normal;font-weight:800;text-align:end;font-variant-numeric:tabular-nums}
+.hist{display:grid;gap:8px}
+a.hi{color:inherit;text-decoration:none}a.ref{color:inherit;text-decoration:none}
+.hi{display:flex;align-items:center;gap:12px;width:100%;text-align:start;border:0;background:var(--card);border-radius:12px;padding:12px 14px;min-height:56px}
+.hi div{flex:1}.hi small{display:block;color:var(--mut);font-size:13px}
+.hi strong{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.badge{font-size:12px;font-weight:800;border-radius:6px;padding:3px 7px}
+.badge.p{background:var(--okb);color:var(--ok)}.badge.f{background:var(--nob);color:var(--no)}.badge.n{background:var(--line);color:var(--mut)}
+.link{border:0;background:none;color:var(--mut);text-decoration:underline;padding:12px 0;font-size:14px}
+.ad{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:12px;padding:10px 12px}
+.ad div{flex:1}.ad small{display:block;color:var(--mut);font-size:13px}
+.mini{border:0;border-radius:10px;padding:10px 12px;font-weight:800;font-size:14px;background:var(--bg);color:var(--ink);text-decoration:none;min-height:40px;display:inline-flex;align-items:center}
+.mini.y{background:var(--y);color:var(--yi)}
+.note{color:var(--mut);margin:8px 0 0;font-size:15px}
+.rdh{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:var(--y);color:var(--yi);border-radius:16px;padding:16px 18px}
+.rdh strong{font-size:48px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.rdh b{display:block;font-size:20px;font-weight:800}.rdh span{font-size:14px;font-weight:600}
+.bar2{height:8px;border-radius:4px;background:var(--line);margin:12px 0;overflow:hidden}.bar2 i{display:block;height:100%;background:var(--ink)}
+.rdn{margin:0 0 14px}
+.rdl{display:grid;gap:10px}
+.rdr{display:flex;gap:12px;align-items:flex-start;background:var(--card);border-radius:12px;padding:12px}
+.rdr small{display:block;color:var(--mut);font-size:14px;line-height:1.4}.rdr small.g{font-size:13px;margin-top:2px}
+.rdr a{color:inherit}
+.rk{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;color:#fff}
+.rk.ok{background:var(--ok)}.rk.wa{background:#d99a00}.rk.no{background:var(--no)}
+.foot{color:var(--mut);font-size:13px;padding:18px 0 40px}
+</style>
+<main id="vHome" class="wrap">
+ <section class="hero">
+  <h1>Simulatore PSM I</h1>
+  <p>Domande in inglese sulla Scrum Guide 2020, spiegazioni in italiano. <span id="hCount"></span></p>
+  <div class="kpis">
+   <div class="kpi y"><span>Miglior esame</span><strong id="kBest">—</strong></div>
+   <div class="kpi"><span>Esami</span><strong id="kN">0</strong></div>
+   <div class="kpi"><span>Risposte</span><strong id="kAns">0</strong></div>
+  </div>
+  <div class="resume hide" id="resume"><div><b id="rT"></b><span id="rS"></span></div><button id="bResume">Riprendi</button></div>
+ </section>
+
+ <section class="sec">
+  <h2>Sei pronto per l'esame?</h2>
+  <div id="ready"></div>
+ </section>
+
+ <section class="sec">
+  <h2>Avvio rapido</h2>
+  <p>Domande senza fine: rispondi finché vuoi, poi tocca Smetti. Ti dico quante ne hai fatte, cosa ripassare e dove vai bene. Con “I miei errori” rifai le domande sbagliate l’ultima volta o almeno una volta su due, finché non le rispondi tutte giuste.</p>
+  <div class="lbl">Correzione</div>
+  <div class="row" id="cQF"></div>
+  <div class="lbl">Domande</div>
+  <div class="row" id="cQL"></div>
+  <label class="tog"><input type="checkbox" id="oNfQ"> <span>Prima le domande mai viste <span id="nfQ" style="color:var(--mut)"></span></span></label>
+  <button class="btn" id="bQuick">Inizia</button>
+ </section>
+
+ <section class="sec">
+  <h2>Esame classico</h2>
+  <p>80 domande · 60 minuti · soglia 85% (68 corrette). Risultati alla fine. Il timer si ferma quando metti in pausa o esci dall'app.</p>
+  <div class="lbl">Domande</div>
+  <div class="row" id="cXL"></div>
+  <label class="tog"><input type="checkbox" id="oNfX"> <span>Prima le domande mai viste <span id="nfX" style="color:var(--mut)"></span></span></label>
+  <label class="tog"><input type="checkbox" id="oPz"> <span>Pausa ogni 20 domande</span></label>
+  <button class="btn alt" id="bExam">Inizia l'esame</button>
+ </section>
+
+ <section class="sec">
+  <h2>Come stai andando</h2>
+  <p>Percentuale di risposte giuste per argomento, su tutte le risposte date finora.</p>
+  <div class="tb" id="mast"></div>
+  <div id="hAdv" style="margin-top:18px"></div>
+ </section>
+
+ <section class="sec">
+  <h2>Da studiare</h2>
+  <p>L'esame si basa solo sulla Scrum Guide 2020 ufficiale, in inglese. È breve: conviene leggerla più volte. I riferimenti sotto ogni spiegazione aprono la sezione giusta.</p>
+  <div class="hist">
+   <a class="hi" href="https://scrumguides.org/scrum-guide.html" target="_blank" rel="noopener"><div><b>Scrum Guide 2020 · versione web</b><small>scrumguides.org</small></div><strong>↗</strong></a>
+   <a class="hi" href="https://scrumguides.org/docs/scrumguide/v2020/2020-Scrum-Guide-US.pdf" target="_blank" rel="noopener"><div><b>Scrum Guide 2020 · PDF</b><small>Versione ufficiale in inglese</small></div><strong>↗</strong></a>
+   <a class="hi" href="https://scrumguides.org/docs/scrumguide/v2020/2020-Scrum-Guide-Italian-2.0.pdf" target="_blank" rel="noopener"><div><b>Traduzione italiana · PDF</b><small>Utile per capire i concetti; all'esame però domande e termini sono in inglese</small></div><strong>↗</strong></a>
+  </div>
+ </section>
+
+ <section class="sec">
+  <h2>Storico</h2>
+  <div class="hist" id="hist"></div>
+  <button class="link" id="bTransfer" style="margin-inline-end:16px">Trasferisci i progressi</button>
+  <button class="link" id="bReset">Cancella storico e statistiche</button>
+ </section>
+ <p class="foot">Domande originali scritte sulla Scrum Guide 2020 (Schwaber e Sutherland, licenza CC BY-SA 4.0). Non sono le domande ufficiali dell'esame Scrum.org, che sono riservate. <br><b id="sync" style="color:var(--ink)"></b></p>
+</main>
+
+<style>
+#vQuiz{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.qh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:18px 0 10px;font-size:14px;font-weight:700;color:var(--mut)}
+.qh .num{color:var(--ink);font-size:16px;font-weight:800}
+.tag{background:var(--card);border-radius:6px;padding:3px 8px;color:var(--ink)}
+.tag.seen.new{background:var(--y);color:var(--yi)}
+.flag{margin-inline-start:auto;border:1.5px solid var(--line);background:transparent;border-radius:10px;padding:8px 12px;font-weight:700;font-size:14px;min-height:40px}
+.flag.on{background:var(--y);border-color:var(--y);color:var(--yi)}
+.qt{font-size:20px;font-weight:700;line-height:1.4;margin:4px 0 18px}
+.qt small{display:block;font-size:14px;color:var(--mut);font-weight:700;margin-top:8px}
+.opts{display:grid;gap:10px}
+.op{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:start;border:1.5px solid var(--line);background:var(--bg);border-radius:14px;padding:14px;min-height:56px;font-size:16px;line-height:1.45}
+.op .mk{flex:none;width:24px;height:24px;border:2px solid var(--mut);margin-top:1px;display:grid;place-items:center;font-size:14px;font-weight:800}
+.op.r .mk{border-radius:50%}.op.c .mk{border-radius:6px}
+.op.sel{border-color:var(--ink);background:var(--card)}
+.op.sel .mk{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.op.ok{border-color:var(--ok);background:var(--okb)}.op.ok .mk{background:var(--ok);border-color:var(--ok);color:#fff}
+.op.bad{border-color:var(--no);background:var(--nob)}.op.bad .mk{background:var(--no);border-color:var(--no);color:#fff}
+.op.miss{border-color:var(--ok);border-style:dashed}
+.fb{margin:18px 0 0;border-radius:14px;padding:16px;background:var(--card)}
+.fb b{display:block;font-size:17px;margin-bottom:6px}
+.fb.ok b{color:var(--ok)}.fb.no b{color:var(--no)}
+.fb p{margin:0 0 10px}
+.ref{display:inline-block;font-size:13px;font-weight:700;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+.nav .wrap{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+.nav .btn{padding:14px}
+</style>
+<main id="vQuiz" class="wrap hide">
+ <div class="qh"><span class="num" id="qNum"></span><span id="qCount"></span><span class="tag" id="qTag"></span><span class="tag seen" id="qSeen"></span><span class="tag hide" id="qWhy"></span><span id="qHint"></span><button class="flag" id="bFlag">Segna</button></div>
+ <div class="qt" id="qText"></div>
+ <div class="opts" id="qOpts"></div>
+ <div id="qFb"></div>
+ <nav class="nav"><div class="wrap"><button class="btn alt" id="bPrev">Indietro</button><button class="btn" id="bNext">Avanti</button></div></nav>
+</main>
+
+<style>
+.res{padding:26px 0 12px}
+.score{background:var(--y);color:var(--yi);border-radius:20px;padding:22px;display:grid;grid-template-columns:auto 1fr;gap:4px 18px;align-items:center}
+.score strong{font-size:clamp(56px,17vw,84px);font-weight:800;line-height:1;grid-row:span 2;font-variant-numeric:tabular-nums}
+.score b{font-size:22px;font-weight:800}
+.score span{font-size:15px;font-weight:600}
+.rf{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.rv{border-top:1px solid var(--line);padding:18px 0}
+.rv h3{font-size:17px;font-weight:700;line-height:1.4;margin:6px 0 12px}
+.rv .opts{gap:8px}.rv .op{min-height:0;padding:10px 12px;font-size:15px;cursor:default}
+.rv .fb{margin-top:12px}
+.acts{display:grid;gap:10px;padding:16px 0 40px}
+</style>
+<main id="vRes" class="wrap hide">
+ <section class="res">
+  <div class="score"><strong id="sPct"></strong><b id="sVer"></b><span id="sSub"></span></div>
+ </section>
+ <section class="sec"><h2>Per argomento</h2><div class="tb" id="sTop"></div></section>
+ <section class="sec"><h2>Cosa ripassare</h2><p style="color:var(--mut);margin:0 0 14px">Secondo tutte le tue risposte finora.</p><div id="sAdv"></div></section>
+ <section class="sec" style="border:0">
+  <h2>Rivedi le risposte</h2>
+  <div class="rf" id="sF"></div>
+  <div id="sList"></div>
+ </section>
+ <div class="acts"><button class="btn y" id="bRedo">Rifai le sbagliate</button><button class="btn" id="bAgain">Nuovo tentativo</button><button class="btn alt" id="bBack">Torna all'inizio</button></div>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;z-index:10;background:rgba(10,12,15,.55);display:flex;align-items:flex-end;justify-content:center}
+.sh{background:var(--bg);width:100%;max-width:720px;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto}
+.sh h2{font-size:22px;font-weight:800;margin-bottom:8px}
+.sh p{color:var(--mut);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:8px;margin:0 0 16px}
+.gc{border:1.5px solid var(--line);background:var(--bg);border-radius:10px;height:46px;font-weight:800;font-size:15px;position:relative}
+.gc.a{background:var(--card);border-color:var(--mut)}
+.gc.ok{background:var(--okb);border-color:var(--ok);color:var(--ok)}.gc.no{background:var(--nob);border-color:var(--no);color:var(--no)}
+.gc.cur{outline:3px solid var(--ink);outline-offset:1px}
+.gc.f::after{content:"";position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:#e0a800}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin:0 0 14px}
+.sha{display:grid;gap:10px}
+</style>
+<div class="ov hide" id="ov"><div class="sh" id="sh" role="dialog" aria-modal="true"></div></div>
+
+<script>"use strict";
+{
+const REF={PUR:"Purpose of the Scrum Guide",DEF:"Scrum Definition",TH:"Scrum Theory",TR:"Scrum Theory › Transparency",IN:"Scrum Theory › Inspection",AD:"Scrum Theory › Adaptation",VAL:"Scrum Values",ST:"Scrum Team",DEV:"Scrum Team › Developers",PO:"Scrum Team › Product Owner",SM:"Scrum Team › Scrum Master",EV:"Scrum Events",SP:"Scrum Events › The Sprint",PL:"Scrum Events › Sprint Planning",PL1:"Sprint Planning › Topic One: Why is this Sprint valuable?",PL2:"Sprint Planning › Topic Two: What can be Done this Sprint?",PL3:"Sprint Planning › Topic Three: How will the chosen work get done?",DS:"Scrum Events › Daily Scrum",SR:"Scrum Events › Sprint Review",RE:"Scrum Events › Sprint Retrospective",AR:"Scrum Artifacts",PB:"Scrum Artifacts › Product Backlog",PG:"Product Backlog › Commitment: Product Goal",SB:"Scrum Artifacts › Sprint Backlog",SG:"Sprint Backlog › Commitment: Sprint Goal",INC:"Scrum Artifacts › Increment",DOD:"Increment › Commitment: Definition of Done",END:"End Note"};
+const ANC={PUR:"purpose-of-the-scrum-guide",DEF:"scrum-definition",TH:"scrum-theory",TR:"transparency",IN:"inspection",AD:"adaptation",VAL:"scrum-values",ST:"scrum-team",DEV:"developers",PO:"product-owner",SM:"scrum-master",EV:"scrum-events",SP:"the-sprint",PL:"sprint-planning",PL1:"sprint-planning",PL2:"sprint-planning",PL3:"sprint-planning",DS:"daily-scrum",SR:"sprint-review",RE:"sprint-retrospective",AR:"scrum-artifacts",PB:"product-backlog",PG:"product-backlog",SB:"sprint-backlog",SG:"sprint-backlog",INC:"increment",DOD:"increment",END:"end-note"};
+const GUIDE="https://scrumguides.org/scrum-guide.html";
+const TOP={R:"Ruoli",E:"Eventi",A:"Artefatti",C:"Impegni",V:"Valori",T:"Teoria"};
+const TANC={R:"scrum-team",E:"scrum-events",A:"scrum-artifacts",C:"scrum-artifacts",V:"scrum-values",T:"scrum-theory"};
+const ORD=["R","E","A","C","V","T"];
+const Q=[];let cur,HD=0;const cnt={};
+const add=o=>{cnt[cur]=(cnt[cur]||0)+1;o.t=cur;o.id=cur+cnt[cur];o.d=HD;Q.push(o)};
+const level=x=>HD=x;
+const markHard=ids=>ids.forEach(i=>{const q=Q.find(x=>x.id===i);if(q)q.d=1});
+const topic=t=>cur=t;
+const S=(q,o,e,r)=>add({y:"s",q,o,a:[0],e,r});
+const M=(q,n,o,e,r)=>add({y:"m",q,o,a:[...Array(n).keys()],e,r});
+const T=(q,b,e,r)=>add({y:"t",q,o:["True","False"],a:[b?0:1],e,r});
+// ---- RUOLI (Scrum Team, Developers, Product Owner, Scrum Master) ----
+topic("R");
+S("Who is accountable for ordering the Product Backlog items?",
+ ["The Product Owner","The Scrum Master","The Developers","The key stakeholders"],
+ "Ordinare gli elementi del Product Backlog è una delle responsabilità del Product Owner nella gestione del Product Backlog.","PO");
+T("The Product Owner may delegate Product Backlog management work to others, but the Product Owner remains accountable.",true,
+ "La Guida dice che il PO può svolgere il lavoro o delegarlo ad altri, ma resta comunque accountable.","PO");
+S("The Product Owner is:",
+ ["One person, not a committee","A committee that represents all stakeholders","The most senior stakeholder in the organization","A role that rotates among Developers each Sprint"],
+ "Il Product Owner è una persona sola, non un comitato; può però rappresentare le esigenze di molti stakeholder.","PO");
+S("Who is accountable for creating the plan for the Sprint, the Sprint Backlog?",
+ ["The Developers","The Product Owner","The Scrum Master","The whole organization"],
+ "Creare il piano dello Sprint (lo Sprint Backlog) è una responsabilità esplicita dei Developers.","DEV");
+M("Which of the following are accountabilities of the Developers?",3,
+ ["Creating a plan for the Sprint, the Sprint Backlog","Instilling quality by adhering to a Definition of Done","Adapting their plan each day toward the Sprint Goal","Ordering the Product Backlog","Ensuring all Scrum events are kept within the timebox"],
+ "I Developers creano lo Sprint Backlog, garantiscono qualità rispettando la DoD, adattano il piano ogni giorno verso lo Sprint Goal e si responsabilizzano a vicenda. Ordinare il backlog è del PO; i timebox sono del SM.","DEV");
+S("What size does the Scrum Guide suggest for a Scrum Team?",
+ ["Typically 10 or fewer people","Exactly 7 people, plus or minus 2","3 to 9 Developers, plus the Product Owner and Scrum Master","No more than 5 people"],
+ "La Guida 2020 dice ‘typically 10 or fewer people’. La vecchia regola 3-9 Developers non c’è più.","ST");
+S("A Scrum Team has become too large to stay nimble. What does the Scrum Guide suggest?",
+ ["Consider reorganizing into multiple cohesive Scrum Teams, each focused on the same product","Split into component sub-teams with a lead for each","Add a second Product Owner to share the load","Make the Sprints longer so there is time for coordination"],
+ "Se il team è troppo grande, la Guida suggerisce di riorganizzarsi in più Scrum Team coesi focalizzati sullo stesso prodotto.","ST");
+M("Multiple Scrum Teams work on the same product. What should they share?",3,
+ ["The Product Goal","The Product Backlog","The Product Owner","The Sprint Backlog","The Scrum Master"],
+ "Più team sullo stesso prodotto dovrebbero condividere Product Goal, Product Backlog e Product Owner. Ogni team ha il proprio Sprint Backlog.","ST");
+T("A Scrum Team may create sub-teams, such as a testing sub-team, if this improves quality.",false,
+ "Nello Scrum Team non ci sono sotto-team né gerarchie: è un’unità coesa di professionisti.","ST");
+S("Who is accountable for the Scrum Team’s effectiveness?",
+ ["The Scrum Master","The Product Owner","The Developers","The line manager"],
+ "Il Scrum Master è accountable per l’efficacia dello Scrum Team, permettendogli di migliorare le proprie pratiche dentro il framework.","SM");
+S("Who is accountable for maximizing the value of the product resulting from the work of the Scrum Team?",
+ ["The Product Owner","The Scrum Master","The Developers","The project sponsor"],
+ "Massimizzare il valore del prodotto è la responsabilità centrale del Product Owner.","PO");
+S("Who decides how the Developers turn Product Backlog items into Increments of value?",
+ ["The Developers, at their sole discretion","The Scrum Master","The Product Owner","An architect outside the team"],
+ "Il ‘come’ è a sola discrezione dei Developers: nessuno dice loro come trasformare gli elementi in Increment di valore.","PL3");
+M("In which ways does the Scrum Master serve the Scrum Team?",2,
+ ["Coaching the team members in self-management and cross-functionality","Causing the removal of impediments to the Scrum Team’s progress","Assigning tasks to individual Developers","Approving the order of the Product Backlog","Writing the Sprint Goal on behalf of the team"],
+ "Il SM fa coaching su self-management e cross-functionality e fa rimuovere gli impedimenti. Non assegna task né ordina il backlog.","SM");
+M("In which ways does the Scrum Master serve the Product Owner?",2,
+ ["Helping find techniques for effective Product Goal definition and Product Backlog management","Helping establish empirical product planning for a complex environment","Ordering the Product Backlog when the Product Owner is unavailable","Accepting completed work on behalf of the Product Owner","Deciding release dates for the product"],
+ "Verso il PO il SM aiuta con le tecniche di gestione del backlog e del Product Goal, con la pianificazione empirica e facilitando la collaborazione con gli stakeholder.","SM");
+M("In which ways does the Scrum Master serve the organization?",2,
+ ["Leading, training, and coaching the organization in its Scrum adoption","Removing barriers between stakeholders and Scrum Teams","Reporting the individual performance of Developers to HR","Defining the organization’s product strategy","Approving project budgets"],
+ "Verso l’organizzazione il SM guida l’adozione di Scrum, consiglia sulle implementazioni, aiuta a capire l’approccio empirico e rimuove barriere tra stakeholder e team.","SM");
+S("How does the Scrum Guide describe Scrum Masters?",
+ ["As true leaders who serve the Scrum Team and the larger organization","As project managers for the Scrum Team","As team leads who assign and track work","As administrators of the team’s tools"],
+ "La Guida definisce i Scrum Master ‘true leaders who serve the Scrum Team and the larger organization’.","SM");
+S("What does it mean that a Scrum Team is self-managing?",
+ ["The team internally decides who does what, when, and how","The team decides which product to build without a Product Owner","The team has no accountability to the organization","The team manages its own budget and hiring"],
+ "Self-managing significa che il team decide internamente chi fa cosa, quando e come.","ST");
+S("What does it mean that a Scrum Team is cross-functional?",
+ ["Its members have all the skills necessary to create value each Sprint","Every member can do every type of work","It includes a member from every department","Members rotate accountabilities every Sprint"],
+ "Cross-functional significa che il team nel suo insieme ha tutte le competenze per creare valore in ogni Sprint, non che ognuno sappia fare tutto.","ST");
+M("The Scrum Team is responsible for all product-related activities. Which of these does the Scrum Guide explicitly list?",3,
+ ["Stakeholder collaboration","Maintenance","Experimentation","Hiring new team members","Approving the product budget"],
+ "La Guida elenca: collaborazione con gli stakeholder, verifica, manutenzione, operation, sperimentazione, ricerca e sviluppo.","ST");
+S("Who is accountable for creating a valuable, useful Increment every Sprint?",
+ ["The entire Scrum Team","The Developers only","The Product Owner only","The Scrum Master"],
+ "L’intero Scrum Team è accountable per creare un Increment di valore e utile in ogni Sprint.","ST");
+S("A stakeholder wants a Product Backlog item moved higher in the order. What should the stakeholder do?",
+ ["Try to convince the Product Owner","Ask the Scrum Master to reorder it","Move it to the top directly","Raise it with the Developers at the Daily Scrum"],
+ "Chi vuole cambiare il Product Backlog può farlo cercando di convincere il Product Owner.","PO");
+T("For Product Owners to succeed, the entire organization must respect their decisions.",true,
+ "Frase della Guida: perché il PO abbia successo, l’intera organizzazione deve rispettarne le decisioni, visibili nel contenuto e nell’ordine del backlog.","PO");
+S("A manager asks the Scrum Master to assign tasks to individual Developers to speed things up. What is the best response?",
+ ["Explain that the Developers are self-managing and decide who does what","Agree, but only during Sprint Planning","Agree, since the Scrum Master is accountable for effectiveness","Ask the Product Owner to assign the tasks instead"],
+ "Il team è self-managing: decide internamente chi fa cosa. Il SM fa coaching, non assegna lavoro.","ST");
+T("The Product Owner and the Scrum Master are members of the Scrum Team.",true,
+ "Lo Scrum Team è composto da un Scrum Master, un Product Owner e i Developers.","ST");
+M("Which accountabilities does the Scrum Guide define within a Scrum Team?",3,
+ ["Developers","Product Owner","Scrum Master","Tester","Architect","Project Manager"],
+ "La Guida definisce tre accountability: Developers, Product Owner e Scrum Master. Non esistono altri titoli.","ST");
+S("Who is accountable for ensuring that all Scrum events take place and are positive, productive, and kept within the timebox?",
+ ["The Scrum Master","The Product Owner","The Developers","The stakeholders"],
+ "Fa parte dei servizi del SM allo Scrum Team: assicurare che gli eventi avvengano, siano produttivi e restino nel timebox.","SM");
+S("A Developer repeatedly skips steps of the Definition of Done. Who is primarily expected to address this?",
+ ["The Developers, who hold each other accountable as professionals","The Scrum Master, who must enforce the rules","The Product Owner, who rejects the work","A separate quality department"],
+ "Tra le responsabilità dei Developers c’è ‘holding each other accountable as professionals’ e rispettare la DoD.","DEV");
+T("The Scrum Master is accountable for establishing Scrum as defined in the Scrum Guide.",true,
+ "Prima frase sul ruolo: il Scrum Master è accountable per stabilire Scrum come definito nella Guida.","SM");
+S("Which of the following is part of the Product Owner’s accountability for effective Product Backlog management?",
+ ["Developing and explicitly communicating the Product Goal","Creating the Sprint Backlog plan","Facilitating the Daily Scrum","Deciding the technical architecture"],
+ "Il PO sviluppa e comunica esplicitamente il Product Goal; lo Sprint Backlog è dei Developers.","PO");
+M("Which of the following are part of the Product Owner’s accountability for effective Product Backlog management?",3,
+ ["Creating and clearly communicating Product Backlog items","Ordering Product Backlog items","Ensuring that the Product Backlog is transparent, visible and understood","Sizing every Product Backlog item","Selecting the items the Developers will pull into the Sprint"],
+ "Il dimensionamento spetta ai Developers che faranno il lavoro, e sono i Developers a selezionare gli elementi nello Sprint Planning.","PO");
+S("The Scrum Master notices that the Product Owner and the Developers rarely talk between Sprint Reviews. What is an appropriate action?",
+ ["Coach them on the value of ongoing collaboration, for example during Product Backlog refinement","Become the only communication channel between them","Schedule a daily status meeting with the Product Owner","Do nothing; collaboration is not the Scrum Master’s concern"],
+ "Il SM aiuta il team a capire la necessità di elementi chiari e facilita la collaborazione; l’affinamento è un’attività continua tra PO e Developers.","SM");
+S("The Developers are blocked by a dependency on another department that they cannot resolve themselves. What should the Scrum Master do?",
+ ["Cause the removal of the impediment","Wait until the Sprint Retrospective to discuss it","Ask the Product Owner to cancel the Sprint","Tell the Developers to work around it silently"],
+ "Il SM serve il team ‘causing the removal of impediments to the Scrum Team’s progress’.","SM");
+T("The Scrum Guide requires the Scrum Master to be a full-time role dedicated to a single team.",false,
+ "La Guida non prescrive se il ruolo sia a tempo pieno o dedicato a un solo team.","SM");
+T("The Product Owner may represent the needs of many stakeholders in the Product Backlog.",true,
+ "Il PO è una persona, ma può rappresentare le esigenze di molti stakeholder nel Product Backlog.","PO");
+S("Who can be one of the Developers in a Scrum Team?",
+ ["Any member committed to creating any aspect of a usable Increment each Sprint","Only programmers","Only people with a ‘developer’ job title","Anyone in the organization who has free time"],
+ "Developers sono le persone impegnate a creare qualsiasi aspetto di un Increment utilizzabile; le competenze variano con il dominio.","DEV");
+M("Which statements about the Scrum Team are true?",2,
+ ["It is a cohesive unit of professionals focused on one objective at a time, the Product Goal","There are no sub-teams or hierarchies within it","It has a team lead who reports status to management","It contains a project manager for coordination"],
+ "Lo Scrum Team è un’unità coesa focalizzata su un obiettivo alla volta, il Product Goal, senza sotto-team né gerarchie.","ST");
+S("Senior management asks the Scrum Master for a weekly written status report. What is the best approach?",
+ ["Help them understand how the Scrum artifacts and the Sprint Review provide transparency on progress","Write the report personally every week","Ask each Developer to send a daily status email","Refuse any communication with management"],
+ "Il SM aiuta l’organizzazione a comprendere e applicare l’approccio empirico; la trasparenza viene da artefatti ed eventi.","SM");
+S("Which of the following is NOT a way the Scrum Master serves the Scrum Team?",
+ ["Making technical decisions for the Developers","Coaching team members in self-management","Helping the team focus on creating high-value Increments that meet the Definition of Done","Ensuring that all Scrum events take place"],
+ "Le decisioni tecniche spettano ai Developers; le altre tre opzioni sono servizi del SM elencati nella Guida.","SM");
+S("A new Scrum Team struggles to self-manage and asks the Scrum Master to just tell them what to do. What is the best approach?",
+ ["Coach the team so they find their own way of working","Make all decisions for them until they are ready","Escalate the issue to their managers","Ask the Product Owner to lead the team"],
+ "Il SM fa coaching sul self-management: aiuta il team a decidere da sé, invece di decidere al posto suo.","SM");
+T("The Scrum Master manages the Developers’ daily work.",false,
+ "I Developers sono self-managing; il SM è un leader al servizio del team, non un gestore del lavoro quotidiano.","SM");
+S("Who is accountable for promoting and supporting Scrum, helping everyone understand Scrum theory and practice?",
+ ["The Scrum Master","The Product Owner","The Developers","Human Resources"],
+ "Il SM aiuta tutti a capire teoria e pratica di Scrum, sia nel team sia nell’organizzazione.","SM");
+S("Who facilitates stakeholder collaboration as requested or needed?",
+ ["The Scrum Master","The Developers only","An external facilitator","The most senior stakeholder"],
+ "‘Facilitating stakeholder collaboration as requested or needed’ è un servizio del SM al Product Owner.","SM");
+T("The Developers of a Scrum Team must include at least one dedicated tester.",false,
+ "La Guida non prescrive specializzazioni: il team deve avere nel complesso le competenze necessarie.","DEV");
+S("According to the Scrum definition, who fosters an environment where the Product Owner orders the work, the team turns it into an Increment, and everyone inspects and adjusts?",
+ ["The Scrum Master","The Product Owner","The stakeholders","The Developers"],
+ "Nella definizione di Scrum: ‘Scrum requires a Scrum Master to foster an environment where…’.","DEF");
+S("Which statement about the Scrum Master and impediments is most accurate?",
+ ["The Scrum Master causes the removal of impediments to the Scrum Team’s progress","The Scrum Master personally removes every impediment","Only the Product Owner may remove impediments","Impediments are only discussed at the Sprint Retrospective"],
+ "La Guida usa ‘causing the removal’: il SM fa sì che vengano rimossi, spesso aiutando il team a risolverli.","SM");
+S("A product has four Scrum Teams. How many Product Owners should there be for that product?",
+ ["One","Four, one for each team","One per team, plus a chief Product Owner","It depends on the number of stakeholders"],
+ "Più team sullo stesso prodotto condividono un solo Product Owner.","ST");
+S("Who has the final say on the order of the Product Backlog?",
+ ["The Product Owner","The CEO","The stakeholders by vote","The Developers"],
+ "L’ordine del backlog è responsabilità del PO e l’organizzazione deve rispettarne le decisioni.","PO");
+M("Which of the following does the Scrum Master do to help the Scrum Team focus?",2,
+ ["Help the team focus on creating high-value Increments that meet the Definition of Done","Help the team understand the need for clear and concise Product Backlog items","Tell the Developers which items to pick first","Decide when work is Done"],
+ "Il SM aiuta il team a creare Increment di valore conformi alla DoD e a capire l’importanza di elementi chiari e concisi.","SM");
+S("During a Sprint, the Product Owner asks the Developers to add a small, urgent item that does not endanger the Sprint Goal. What should happen?",
+ ["The Developers and Product Owner discuss it; the Developers decide how it fits in their Sprint Backlog","The Scrum Master must approve the change first","The item must wait for the next Sprint, no exceptions","The Product Owner adds it to the Sprint Backlog directly"],
+ "Lo Sprint Backlog è dei Developers; durante lo Sprint lo scope può essere chiarito e rinegoziato con il PO, purché lo Sprint Goal non sia in pericolo.","SP");
+
+// ---- TEORIA (definizione, empirismo, pilastri, End Note) ----
+topic("T");
+S("How does the Scrum Guide define Scrum?",
+ ["A lightweight framework that helps people, teams and organizations generate value through adaptive solutions for complex problems","A detailed methodology for managing software projects","A set of engineering practices for continuous delivery","A process for predictable, plan-driven delivery"],
+ "Definizione della Guida 2020: framework leggero che aiuta a generare valore tramite soluzioni adattive a problemi complessi.","DEF");
+S("Scrum is founded on:",
+ ["Empiricism and lean thinking","Predictive planning and documentation","Waterfall phases and stage gates","Command-and-control management"],
+ "La Guida 2020 dice che Scrum si fonda su empirismo e lean thinking.","TH");
+S("What does empiricism assert?",
+ ["Knowledge comes from experience and making decisions based on what is observed","Knowledge comes from detailed upfront analysis","Decisions should be made by the most experienced person","Plans should be followed as closely as possible"],
+ "Empirismo: la conoscenza viene dall’esperienza e le decisioni si basano su ciò che si osserva.","TH");
+S("What does lean thinking contribute to Scrum?",
+ ["It reduces waste and focuses on the essentials","It adds detailed documentation","It defines roles and job titles","It fixes scope at the start"],
+ "Lean thinking riduce gli sprechi e si concentra sull’essenziale.","TH");
+M("What are the three empirical pillars of Scrum?",3,
+ ["Transparency","Inspection","Adaptation","Planning","Commitment","Estimation"],
+ "I tre pilastri sono transparency, inspection, adaptation. Commitment è un valore, non un pilastro.","TH");
+S("According to the Scrum Guide, inspection without transparency is:",
+ ["Misleading and wasteful","Acceptable for experienced teams","The responsibility of the Scrum Master","Required before every release"],
+ "‘Transparency enables inspection. Inspection without transparency is misleading and wasteful.’","TR");
+S("According to the Scrum Guide, inspection without adaptation is considered:",
+ ["Pointless","Optional","Risky but useful","A best practice"],
+ "‘Inspection enables adaptation. Inspection without adaptation is considered pointless.’","IN");
+S("If any aspects of a process deviate outside acceptable limits, or the resulting product is unacceptable, when must adjustments be made?",
+ ["As soon as possible, to minimize further deviation","At the end of the release","At the next Sprint Retrospective only","When the Scrum Master approves"],
+ "L’adattamento va fatto il prima possibile per minimizzare ulteriori deviazioni.","AD");
+S("According to the Scrum Guide, adaptation becomes more difficult when:",
+ ["The people involved are not empowered or self-managing","The Sprint is shorter than one month","The Product Backlog is ordered","The team uses a Definition of Done"],
+ "La Guida: l’adattamento è più difficile quando le persone non sono empowered o self-managing.","AD");
+S("What can low transparency lead to?",
+ ["Decisions that diminish value and increase risk","Faster delivery","Better estimates","Fewer meetings"],
+ "Artefatti poco trasparenti portano a decisioni che riducono il valore e aumentano il rischio.","TR");
+S("Scrum employs an iterative, incremental approach to:",
+ ["Optimize predictability and control risk","Eliminate the need for planning","Guarantee a fixed delivery date","Maximize resource utilization"],
+ "Approccio iterativo e incrementale per ottimizzare la prevedibilità e controllare il rischio.","TH");
+T("Scrum is purposefully incomplete, only defining the parts required to implement Scrum theory.",true,
+ "La Guida: il framework Scrum è volutamente incompleto, definisce solo le parti necessarie a implementare la teoria.","DEF");
+T("Implementing only some parts of Scrum still results in Scrum, as long as the team is agile.",false,
+ "End Note: implementare solo parti di Scrum è possibile, ma il risultato non è Scrum.","END");
+S("According to the End Note, Scrum functions well as:",
+ ["A container for other techniques, methodologies, and practices","A replacement for all existing practices","A certification standard","A project management methodology"],
+ "Scrum esiste solo nella sua interezza e funziona bene come contenitore di altre tecniche e pratiche.","END");
+T("The Scrum framework, as outlined in the Scrum Guide, is immutable.",true,
+ "End Note: ‘The Scrum framework, as outlined herein, is immutable.’","END");
+S("What does Scrum make visible, so that improvements can be made?",
+ ["The relative efficacy of current management, environment, and work techniques","Individual productivity of each Developer","The cost of each Product Backlog item","The skills gaps of each team member"],
+ "Scrum rende visibile l’efficacia relativa di management, ambiente e tecniche di lavoro, così da poter migliorare.","DEF");
+S("Scrum engages groups of people who:",
+ ["Collectively have all the skills and expertise to do the work and share or acquire such skills as needed","Are each experts in every area","Are managed by a project manager","Work in separate functional departments"],
+ "Scrum coinvolge gruppi che collettivamente hanno tutte le competenze e le condividono o acquisiscono quando serve.","TH");
+S("Scrum combines how many formal events for inspection and adaptation within a containing event, the Sprint?",
+ ["Four","Three","Five","Six"],
+ "Quattro eventi formali (Sprint Planning, Daily Scrum, Sprint Review, Sprint Retrospective) dentro lo Sprint.","TH");
+S("Why do the Scrum events work?",
+ ["Because they implement the empirical Scrum pillars of transparency, inspection, and adaptation","Because they give management control over the team","Because they replace documentation","Because they are facilitated by the Scrum Master"],
+ "Gli eventi funzionano perché implementano i pilastri empirici.","TH");
+M("The emergent process and work must be visible to whom?",2,
+ ["Those performing the work","Those receiving the work","Competitors","Auditors only"],
+ "Transparency: processo e lavoro devono essere visibili a chi esegue il lavoro e a chi lo riceve.","TR");
+S("What should be inspected frequently and diligently to detect potentially undesirable variances or problems?",
+ ["The Scrum artifacts and the progress toward agreed goals","Individual performance of team members","Timesheets","Only the budget"],
+ "Inspection: artefatti e progressi verso gli obiettivi concordati vanno ispezionati frequentemente e con diligenza.","IN");
+S("According to the Scrum Guide, Scrum wraps around existing practices or:",
+ ["Renders them unnecessary","Replaces them with new mandatory ones","Documents them in detail","Requires approval for them"],
+ "‘Scrum wraps around existing practices or renders them unnecessary.’","DEF");
+S("What kind of problems is Scrum designed to address?",
+ ["Complex problems, through adaptive solutions","Simple, fully predictable problems","Only software problems","Only manufacturing problems"],
+ "La definizione parla di soluzioni adattive per problemi complessi.","DEF");
+S("An organization adopts Scrum but skips the Sprint Retrospective to save time. Which statement is most accurate?",
+ ["They lose a formal opportunity to inspect and adapt, and what they do is no longer Scrum","It is fine if the velocity is good","It is fine if the Scrum Master approves","It is fine if they hold one every quarter instead"],
+ "Saltare eventi fa perdere opportunità di ispezione e adattamento; implementare solo parti di Scrum non è Scrum.","END");
+T("Scrum prescribes detailed engineering practices that every team must follow.",false,
+ "Scrum definisce solo le parti necessarie alla teoria; nel framework si possono usare vari processi e tecniche.","DEF");
+S("What is the purpose of the Scrum Guide?",
+ ["To define Scrum","To provide detailed practices for each industry","To describe agile scaling frameworks","To list Scrum certification requirements"],
+ "Purpose of the Scrum Guide: ‘This Guide contains the definition of Scrum.’","PUR");
+S("Which statement best describes Scrum according to the Scrum Guide?",
+ ["Scrum is simple: try it as is and determine if its philosophy, theory, and structure help achieve goals and create value","Scrum is complete and covers every practice a team needs","Scrum should be customized by removing events that are not useful","Scrum is only valid for co-located software teams"],
+ "La Guida invita a provare Scrum così com’è e a valutare se aiuta a raggiungere gli obiettivi.","DEF");
+S("The Scrum framework is built upon:",
+ ["The collective intelligence of the people using it","The detailed instructions of the Scrum Guide","Management decisions","Industry standards"],
+ "Invece di istruzioni dettagliate, le regole di Scrum guidano relazioni e interazioni: il framework si basa sull’intelligenza collettiva.","DEF");
+
+// ---- EVENTI ----
+topic("E");
+S("What is the maximum length of a Sprint?",
+ ["One month","Two weeks","Six weeks","There is no maximum"],
+ "Gli Sprint sono eventi a durata fissa di un mese o meno.","SP");
+S("What is the maximum timebox of Sprint Planning for a one-month Sprint?",
+ ["8 hours","4 hours","2 hours","1 day per week of Sprint, up to 2 days"],
+ "Sprint Planning: massimo 8 ore per uno Sprint di un mese.","PL");
+S("What is the maximum timebox of the Sprint Review for a one-month Sprint?",
+ ["4 hours","8 hours","3 hours","2 hours"],
+ "Sprint Review: massimo 4 ore per uno Sprint di un mese.","SR");
+S("What is the maximum timebox of the Sprint Retrospective for a one-month Sprint?",
+ ["3 hours","4 hours","1.5 hours","8 hours"],
+ "Sprint Retrospective: massimo 3 ore per uno Sprint di un mese.","RE");
+S("What is the timebox of the Daily Scrum?",
+ ["15 minutes","15 minutes per Developer","30 minutes","It depends on the Sprint length"],
+ "Il Daily Scrum dura 15 minuti, indipendentemente dalla durata dello Sprint o dalla dimensione del team.","DS");
+T("For shorter Sprints, the timeboxed events such as Sprint Planning are usually shorter.",true,
+ "La Guida: per Sprint più brevi l’evento è di solito più breve.","PL");
+S("When does a new Sprint start?",
+ ["Immediately after the conclusion of the previous Sprint","After a short planning break","When the Product Owner decides","After the release is deployed"],
+ "Un nuovo Sprint inizia immediatamente dopo la conclusione del precedente.","SP");
+S("Which event is the container for all other Scrum events?",
+ ["The Sprint","Sprint Planning","The Sprint Review","The release"],
+ "Lo Sprint è il contenitore di tutti gli altri eventi.","EV");
+M("Which statements are true during the Sprint?",3,
+ ["No changes are made that would endanger the Sprint Goal","Quality does not decrease","The Product Backlog is refined as needed","The Developers may change the Sprint Goal if it becomes hard","No one may talk to the Product Owner until the Sprint Review"],
+ "Durante lo Sprint: nessuna modifica che metta a rischio lo Sprint Goal, la qualità non cala, il backlog si affina, lo scope si può chiarire e rinegoziare con il PO.","SP");
+S("Why are Sprints limited to one month or less?",
+ ["When a Sprint’s horizon is too long, the Sprint Goal may become invalid, complexity may rise, and risk may increase","To align with payroll cycles","To push the team to work faster","Because stakeholders cannot wait longer than a month"],
+ "Orizzonti troppo lunghi rendono lo Sprint Goal invalido, aumentano complessità e rischio.","SP");
+M("What do shorter Sprints provide?",2,
+ ["More learning cycles","Limiting the risk of cost and effort to a smaller time frame","Less need for a Definition of Done","Fewer Scrum events"],
+ "Sprint più brevi generano più cicli di apprendimento e limitano il rischio a un intervallo più piccolo.","SP");
+S("Under what circumstance may a Sprint be cancelled?",
+ ["If the Sprint Goal becomes obsolete","If the Developers are behind schedule","If a key Developer is sick","If the stakeholders request a new feature"],
+ "Uno Sprint può essere cancellato se lo Sprint Goal diventa obsoleto.","SP");
+S("Who has the authority to cancel a Sprint?",
+ ["Only the Product Owner","The Scrum Master","The Developers","Any senior stakeholder"],
+ "Solo il Product Owner ha l’autorità di cancellare lo Sprint.","SP");
+T("Burn-down charts are required by the Scrum Guide.",false,
+ "Burn-down, burn-up e cumulative flow possono essere utili, ma non sono obbligatori e non sostituiscono l’empirismo.","SP");
+S("According to the Scrum Guide, forecasting practices such as burn-downs, burn-ups, or cumulative flows:",
+ ["Can be useful, but do not replace the importance of empiricism","Are mandatory in every Sprint","Are forbidden in Scrum","Replace the need for a Sprint Review"],
+ "La Guida le cita come pratiche utili ma ricorda che non sostituiscono l’empirismo.","SP");
+S("What is the purpose of Sprint Planning?",
+ ["To initiate the Sprint by laying out the work to be performed for the Sprint","To create a release plan for the next quarter","To design the technical architecture","To review the previous Sprint’s outcome with stakeholders"],
+ "Lo Sprint Planning avvia lo Sprint definendo il lavoro da svolgere.","PL");
+M("Which topics does Sprint Planning address?",3,
+ ["Why is this Sprint valuable?","What can be Done this Sprint?","How will the chosen work get done?","Who is accountable for each task?","What went well in the last Sprint?"],
+ "I tre topic sono: Why (valore e Sprint Goal), What (elementi selezionati), How (piano).","PL");
+S("In Sprint Planning, who proposes how the product could increase its value and utility in the current Sprint?",
+ ["The Product Owner","The Scrum Master","The stakeholders","The Developers"],
+ "Topic One: il PO propone come il prodotto potrebbe aumentare valore e utilità nello Sprint.","PL1");
+S("When must the Sprint Goal be finalized?",
+ ["Prior to the end of Sprint Planning","By the first Daily Scrum","Before the Sprint Review","It can evolve until the end of the Sprint"],
+ "Lo Sprint Goal deve essere finalizzato prima della fine dello Sprint Planning.","PL1");
+S("Who defines the Sprint Goal?",
+ ["The whole Scrum Team collaborates to define it","The Product Owner alone","The Developers alone","The stakeholders"],
+ "Topic One: l’intero Scrum Team collabora per definire uno Sprint Goal che comunichi perché lo Sprint è di valore.","PL1");
+M("What helps the Developers become more confident in their Sprint forecast?",3,
+ ["Knowledge of their past performance","Their upcoming capacity","Their Definition of Done","The Product Owner’s desired scope","Targets set by management"],
+ "Più i Developers conoscono performance passate, capacità e DoD, più sono sicuri delle previsioni.","PL2");
+S("In Sprint Planning, who selects the items from the Product Backlog to include in the current Sprint?",
+ ["The Developers","The Product Owner","The Scrum Master","The stakeholders"],
+ "Topic Two: i Developers selezionano gli elementi, dopo la discussione con il PO.","PL2");
+T("Planning the work for the Sprint is often done by decomposing Product Backlog items into smaller work items of one day or less.",true,
+ "Topic Three: spesso si scompongono gli elementi in unità di lavoro di un giorno o meno.","PL3");
+S("Can people outside the Scrum Team attend Sprint Planning?",
+ ["Yes, the Scrum Team may invite other people to provide advice","No, never","Only managers of the Developers","Only if the Scrum Master approves"],
+ "La Guida: lo Scrum Team può invitare altre persone a partecipare per fornire consigli.","PL");
+S("At the end of Sprint Planning, what together forms the Sprint Backlog?",
+ ["The Sprint Goal, the Product Backlog items selected for the Sprint, and the plan for delivering them","Only the Product Backlog items selected","The list of tasks assigned to each Developer","The release plan"],
+ "Sprint Goal + elementi selezionati + piano = Sprint Backlog.","PL3");
+S("Who participates in Sprint Planning?",
+ ["The entire Scrum Team","Only the Developers","Only the Product Owner and Scrum Master","The Product Owner and key stakeholders"],
+ "Il piano è creato dal lavoro collaborativo dell’intero Scrum Team.","PL");
+S("What is the purpose of the Daily Scrum?",
+ ["To inspect progress toward the Sprint Goal and adapt the Sprint Backlog as necessary","To report status to the Scrum Master","To assign tasks for the day","To update stakeholders"],
+ "Scopo del Daily Scrum: ispezionare i progressi verso lo Sprint Goal e adattare lo Sprint Backlog.","DS");
+S("Who is the Daily Scrum for?",
+ ["The Developers","The Scrum Master","The Product Owner","The stakeholders"],
+ "Il Daily Scrum è un evento di 15 minuti per i Developers dello Scrum Team.","DS");
+T("The Daily Scrum must be structured around three questions: what I did yesterday, what I will do today, and what impediments I have.",false,
+ "Nella Guida 2020 le tre domande non ci sono più: i Developers scelgono struttura e tecniche, purché il focus sia lo Sprint Goal.","DS");
+M("Which benefits of the Daily Scrum does the Scrum Guide mention?",3,
+ ["Improving communications","Identifying impediments","Promoting quick decision-making","Replacing the Sprint Review","Reporting status to management"],
+ "Il Daily Scrum migliora la comunicazione, fa emergere impedimenti, favorisce decisioni rapide ed elimina la necessità di altre riunioni.","DS");
+T("The Daily Scrum is the only time the Developers are allowed to adjust their plan.",false,
+ "La Guida: non è l’unico momento; i Developers spesso si incontrano durante la giornata.","DS");
+S("Where and when is the Daily Scrum held?",
+ ["At the same time and place every working day of the Sprint","Wherever the Product Owner is available","Only on Mondays and Thursdays","At any time, as long as it happens once a week"],
+ "Stessa ora e stesso luogo ogni giorno lavorativo, per ridurre la complessità.","DS");
+S("The Product Owner is actively working on items in the Sprint Backlog. How does the Product Owner take part in the Daily Scrum?",
+ ["As one of the Developers","As a silent observer","The Product Owner must not attend","As the facilitator"],
+ "Se PO o SM lavorano attivamente su elementi dello Sprint Backlog, partecipano come Developers.","DS");
+S("Is the Scrum Master required to participate in the Daily Scrum?",
+ ["No, it is an event for the Developers; the Scrum Master ensures it takes place","Yes, to facilitate it","Yes, to take notes for management","Only during the first Sprint"],
+ "Il Daily Scrum è per i Developers. Il SM assicura che gli eventi avvengano, non è obbligato a parteciparvi.","DS");
+S("The Daily Scrum regularly lasts 30 minutes. What should the Scrum Master do?",
+ ["Help the Developers keep it within 15 minutes and focused on progress toward the Sprint Goal","Extend the timebox to 30 minutes","Cancel the Daily Scrum","Hold it twice a week instead"],
+ "Il SM aiuta a rispettare il timebox; il Daily Scrum resta di 15 minuti.","DS");
+S("During the Daily Scrum, two Developers start a long technical discussion. What is most appropriate?",
+ ["Continue the detailed discussion after the Daily Scrum, keeping the event focused","Extend the Daily Scrum until it is resolved","Ask the Scrum Master to decide","Park it until the Sprint Retrospective"],
+ "I Developers possono incontrarsi durante il giorno per discussioni dettagliate; il Daily Scrum resta focalizzato.","DS");
+S("What should the Daily Scrum produce?",
+ ["An actionable plan for the next day of work","A status report for stakeholders","Updated estimates for the release","A list of tasks assigned by the Scrum Master"],
+ "Il Daily Scrum produce un piano d’azione per la prossima giornata di lavoro.","DS");
+S("What is the purpose of the Sprint Review?",
+ ["To inspect the outcome of the Sprint and determine future adaptations","To formally accept the work from the Developers","To plan the next Sprint in detail","To improve the team’s process"],
+ "Sprint Review: ispezionare il risultato dello Sprint e decidere adattamenti futuri.","SR");
+M("What happens during the Sprint Review?",2,
+ ["The Scrum Team presents the results of its work to key stakeholders and progress toward the Product Goal is discussed","Attendees collaborate on what to do next","The Developers create the detailed plan for the next Sprint","The Product Owner signs off each item individually"],
+ "Si presentano i risultati, si discute il progresso verso il Product Goal e si collabora su cosa fare dopo.","SR");
+T("The Scrum Team should limit the Sprint Review to a presentation.",false,
+ "La Sprint Review è una sessione di lavoro: il team dovrebbe evitare di ridurla a una presentazione.","SR");
+T("The Sprint Review is a gate to releasing value: an Increment can only be released after it.",false,
+ "La Sprint Review non va mai considerata un cancello per rilasciare valore: un Increment può essere rilasciato prima.","INC");
+S("Which event is the second to last event of the Sprint?",
+ ["The Sprint Review","The Sprint Retrospective","The Daily Scrum","Sprint Planning"],
+ "La Sprint Review è il penultimo evento; la Retrospective conclude lo Sprint.","SR");
+S("Can the Product Backlog be adjusted during the Sprint Review?",
+ ["Yes, it may be adjusted to meet new opportunities","No, it is frozen until Sprint Planning","Only by the Scrum Master","Only if all stakeholders agree"],
+ "La Guida: il Product Backlog può essere aggiustato per cogliere nuove opportunità.","SR");
+S("Who attends the Sprint Review?",
+ ["The Scrum Team and key stakeholders","Only the Product Owner and stakeholders","Only the Developers","The Scrum Team and senior management only"],
+ "Lo Scrum Team presenta i risultati ai key stakeholder.","SR");
+M("In the Sprint Review, what do attendees review to decide what to do next?",2,
+ ["What was accomplished in the Sprint","What has changed in their environment","The individual performance of each Developer","The Sprint Retrospective improvements"],
+ "Team e stakeholder rivedono cosa è stato fatto e cosa è cambiato nell’ambiente, poi collaborano su cosa fare dopo.","SR");
+S("What is the purpose of the Sprint Retrospective?",
+ ["To plan ways to increase quality and effectiveness","To demonstrate the Increment to stakeholders","To update the Product Backlog order","To evaluate individual performance"],
+ "Scopo della Retrospective: pianificare modi per aumentare qualità ed efficacia.","RE");
+M("What does the Scrum Team inspect in the Sprint Retrospective?",3,
+ ["Individuals and interactions","Processes and tools","Their Definition of Done","The stakeholders’ feature requests","The Product Owner’s budget"],
+ "Si ispeziona com’è andato lo Sprint riguardo a individui, interazioni, processi, strumenti e Definition of Done.","RE");
+S("Which event concludes the Sprint?",
+ ["The Sprint Retrospective","The Sprint Review","The release","The last Daily Scrum"],
+ "La Sprint Retrospective conclude lo Sprint.","RE");
+T("Improvements identified in the Sprint Retrospective may even be added to the Sprint Backlog for the next Sprint.",true,
+ "La Guida lo prevede esplicitamente.","RE");
+S("When should the most impactful improvements identified in the Sprint Retrospective be addressed?",
+ ["As soon as possible","At the end of the release","Only after management approval","At the next quarterly review"],
+ "I miglioramenti più impattanti vanno affrontati il prima possibile.","RE");
+S("Who participates in the Sprint Retrospective?",
+ ["The Scrum Team","Only the Developers","The Scrum Team and stakeholders","Only the Scrum Master and Developers"],
+ "La Retrospective è dello Scrum Team: Developers, Product Owner e Scrum Master.","RE");
+S("What is each Scrum event, in general?",
+ ["A formal opportunity to inspect and adapt Scrum artifacts","A status meeting for management","A ceremony required for compliance","A documentation checkpoint"],
+ "Ogni evento è un’occasione formale per ispezionare e adattare gli artefatti.","EV");
+T("Scrum events are used to create regularity and to minimize the need for meetings not defined in Scrum.",true,
+ "Frase della sezione Scrum Events.","EV");
+S("Optimally, how are the Scrum events held?",
+ ["At the same time and place, to reduce complexity","At different places to keep things fresh","Only online","Whenever the Product Owner is available"],
+ "Idealmente tutti gli eventi si tengono allo stesso orario e nello stesso luogo per ridurre la complessità.","EV");
+S("What happens when the events are not operated as prescribed?",
+ ["Opportunities to inspect and adapt are lost","Nothing, as long as the work gets done","The Scrum Master must report it","The Sprint is automatically cancelled"],
+ "Non svolgere gli eventi come prescritto fa perdere opportunità di ispezione e adattamento.","EV");
+S("On the last day of the Sprint, the Developers are close to finishing an important item. Should the Sprint be extended by two days?",
+ ["No; Sprints have a fixed length, and an item that is not Done returns to the Product Backlog","Yes, if the Product Owner agrees","Yes, if the Scrum Master agrees","Yes, but only once per release"],
+ "Lo Sprint ha durata fissa; un elemento non Done torna nel Product Backlog per una valutazione futura.","SP");
+S("According to the Scrum Guide, each Sprint may be considered:",
+ ["A short project","A phase of a waterfall plan","A release","A milestone review"],
+ "‘Each Sprint may be considered a short project.’","SP");
+T("During the Sprint, scope may be clarified and renegotiated with the Product Owner as more is learned.",true,
+ "Frase della sezione The Sprint.","SP");
+S("A two-week Sprint is starting. What is the maximum timebox for its Sprint Planning?",
+ ["8 hours at most; for shorter Sprints the event is usually shorter","4 hours exactly","2 hours exactly","1 hour"],
+ "La Guida fissa solo il massimo per Sprint di un mese (8 ore) e dice che per Sprint più brevi l’evento è di solito più breve.","PL");
+S("During which event does the work of the whole Sprint, including all other events, take place?",
+ ["The Sprint","Sprint Planning","The Sprint Review","The Daily Scrum"],
+ "Tutto il lavoro per raggiungere il Product Goal, inclusi tutti gli eventi, avviene dentro gli Sprint.","SP");
+S("How do Sprints enable predictability?",
+ ["By ensuring inspection and adaptation of progress toward a Product Goal at least every calendar month","By fixing the full scope at the start","By measuring velocity","By using detailed Gantt charts"],
+ "Gli Sprint garantiscono ispezione e adattamento almeno una volta al mese.","SP");
+
+// ---- ARTEFATTI ----
+topic("A");
+S("What is the Product Backlog?",
+ ["An emergent, ordered list of what is needed to improve the product","A fixed list of requirements agreed at the start","The list of tasks for the current Sprint","A list of defects only"],
+ "Il Product Backlog è una lista emergente e ordinata di ciò che serve per migliorare il prodotto.","PB");
+S("What is the single source of work undertaken by the Scrum Team?",
+ ["The Product Backlog","The Sprint Backlog","The release plan","The stakeholders’ requests"],
+ "Il Product Backlog è l’unica fonte del lavoro svolto dallo Scrum Team.","PB");
+S("When are Product Backlog items deemed ready for selection in Sprint Planning?",
+ ["When they can be Done by the Scrum Team within one Sprint","When they are estimated in story points","When the stakeholders have approved them","When they have acceptance tests written"],
+ "Gli elementi che possono essere Done entro uno Sprint sono pronti per la selezione.","PB");
+S("What is Product Backlog refinement?",
+ ["The act of breaking down and further defining Product Backlog items into smaller, more precise items","A Scrum event held at the start of each Sprint","Approving items for release","Removing defects from the Increment"],
+ "Definizione della Guida: scomporre e definire meglio gli elementi in unità più piccole e precise.","PB");
+M("Which details does refinement add to Product Backlog items, according to the Scrum Guide?",3,
+ ["Description","Order","Size","Assigned Developer","Individual deadline"],
+ "L’affinamento aggiunge dettagli come descrizione, ordine e dimensione.","PB");
+T("Product Backlog refinement is an ongoing activity.",true,
+ "La Guida lo descrive come un’attività continua.","PB");
+T("Product Backlog refinement is a Scrum event that takes no more than 10% of the Developers’ capacity.",false,
+ "L’affinamento non è un evento; il limite del 10% non c’è nella Guida 2020.","PB");
+S("Who is responsible for the sizing of Product Backlog items?",
+ ["The Developers who will be doing the work","The Product Owner","The Scrum Master","The stakeholders"],
+ "I Developers che faranno il lavoro sono responsabili del dimensionamento.","PB");
+S("How may the Product Owner influence the Developers’ sizing of Product Backlog items?",
+ ["By helping them understand and select trade-offs","By setting the size directly","By asking the Scrum Master to approve the sizes","The Product Owner may not influence it at all"],
+ "Il PO può influenzare i Developers aiutandoli a capire e scegliere i compromessi.","PB");
+M("Which of the following are Scrum artifacts?",3,
+ ["Product Backlog","Sprint Backlog","Increment","Burn-down chart","Definition of Done"],
+ "Gli artefatti sono tre. La Definition of Done è l’impegno legato all’Increment, non un artefatto.","AR");
+S("Scrum artifacts are designed to maximize:",
+ ["Transparency of key information","Documentation for audits","Management control","Resource utilization"],
+ "Gli artefatti sono progettati per massimizzare la trasparenza delle informazioni chiave.","AR");
+S("What does the Sprint Backlog consist of?",
+ ["The Sprint Goal (why), the selected Product Backlog items (what), and an actionable plan (how)","Only the selected Product Backlog items","The tasks assigned to each Developer","The whole Product Backlog"],
+ "Lo Sprint Backlog contiene il perché, il cosa e il come.","SB");
+S("The Sprint Backlog is a plan by and for whom?",
+ ["The Developers","The Product Owner","The Scrum Master","The stakeholders"],
+ "Lo Sprint Backlog è un piano fatto dai Developers e per i Developers.","SB");
+T("The Sprint Backlog is updated throughout the Sprint as more is learned.",true,
+ "Frase della sezione Sprint Backlog.","SB");
+S("How much detail should the Sprint Backlog have?",
+ ["Enough that the Developers can inspect their progress in the Daily Scrum","Every task estimated in hours","Only the items, no plan","As much as management requires"],
+ "Deve avere dettagli sufficienti per ispezionare i progressi nel Daily Scrum.","SB");
+S("Which artifact is a highly visible, real-time picture of the work the Developers plan to accomplish during the Sprint?",
+ ["The Sprint Backlog","The Product Backlog","The Increment","The burn-down chart"],
+ "Descrizione dello Sprint Backlog nella Guida.","SB");
+S("What is an Increment?",
+ ["A concrete stepping stone toward the Product Goal","Any work completed by a Developer","A release to production","The Sprint’s list of tasks"],
+ "Un Increment è un passo concreto verso il Product Goal.","INC");
+M("Which statements about Increments are true?",3,
+ ["Each Increment is additive to all prior Increments","Each Increment is thoroughly verified, ensuring all Increments work together","To provide value, the Increment must be usable","Only one Increment can be created per Sprint","An Increment must be released at the end of every Sprint"],
+ "Gli Increment sono additivi, verificati, utilizzabili. Se ne possono creare più di uno per Sprint e il rilascio non è obbligatorio.","INC");
+T("Multiple Increments may be created within a Sprint.",true,
+ "Frase della sezione Increment.","INC");
+T("An Increment may be delivered to stakeholders prior to the end of the Sprint.",true,
+ "La Guida lo permette esplicitamente.","INC");
+S("Work that does not meet the Definition of Done:",
+ ["Cannot be considered part of an Increment","Can be released if the Product Owner agrees","Can be part of the Increment if it is almost done","Is automatically deleted"],
+ "Il lavoro non può far parte di un Increment se non rispetta la DoD.","INC");
+S("What does each Scrum artifact contain?",
+ ["A commitment","A sign-off","A budget","A risk register"],
+ "Ogni artefatto contiene un impegno (commitment) che garantisce trasparenza e focus.","AR");
+T("The sum of the Increments is presented at the Sprint Review, thus supporting empiricism.",true,
+ "Frase della sezione Increment.","INC");
+S("A stakeholder adds an item to the Product Backlog tool. Who is accountable for whether and where it appears in the order?",
+ ["The Product Owner","The stakeholder who added it","The Scrum Master","The Developers"],
+ "L’ordine e il contenuto del backlog restano responsabilità del PO.","PO");
+S("Which statement about Product Backlog item attributes is true?",
+ ["They often vary with the domain of work","They must be user stories","They must include story points","They must include acceptance tests"],
+ "Gli attributi variano spesso in base al dominio; la Guida non prescrive formati.","PB");
+T("Product Backlog items must be written as user stories.",false,
+ "La Guida non prescrive le user story.","PB");
+S("What happens to the Product Backlog as the product and its environment change?",
+ ["It is emergent and evolves as more is learned","It is fixed after the first Sprint","It is frozen until the release","It can only change at the Sprint Review"],
+ "Il Product Backlog è emergente.","PB");
+S("Product Backlog items usually acquire the transparency needed for selection through:",
+ ["Refining activities","Management approval","A dedicated analysis phase","The Daily Scrum"],
+ "Di solito gli elementi acquisiscono questa trasparenza dopo le attività di affinamento.","PB");
+T("Velocity is a required measure according to the Scrum Guide.",false,
+ "La velocity non è menzionata nella Guida.","AR");
+S("Which ordering criterion does the Scrum Guide prescribe for the Product Backlog?",
+ ["None in particular; ordering is the Product Owner’s accountability","Business value only","Risk first","Smallest items first"],
+ "La Guida non impone criteri: l’ordinamento è responsabilità del PO.","PO");
+S("Who can change the plan in the Sprint Backlog during the Sprint?",
+ ["The Developers","The Product Owner","The Scrum Master","Any stakeholder"],
+ "Lo Sprint Backlog è dei Developers, che lo aggiornano durante lo Sprint.","SB");
+S("A Product Backlog item is too big to be Done within one Sprint. What should happen?",
+ ["Refine it into smaller, more precise items","Extend the Sprint","Split it across two teams in the same Sprint","Start it anyway and finish it next Sprint"],
+ "Il refinement scompone gli elementi in parti più piccole per poterle completare in uno Sprint.","PB");
+S("What is the commitment that the Product Backlog contains?",
+ ["The Product Goal","The Sprint Goal","The Definition of Done","The release date"],
+ "Il Product Backlog contiene il Product Goal.","PG");
+S("How many Product Backlogs should exist for one product worked on by several Scrum Teams?",
+ ["One","One per team","One per team plus a master backlog","It depends on the Scrum Master"],
+ "Un prodotto, un Product Backlog, anche con più team.","ST");
+
+// ---- IMPEGNI (Product Goal, Sprint Goal, Definition of Done) ----
+topic("C");
+S("What is the commitment for the Sprint Backlog?",
+ ["The Sprint Goal","The Product Goal","The Definition of Done","The forecast"],
+ "Lo Sprint Backlog contiene come impegno lo Sprint Goal.","SG");
+S("What is the commitment for the Increment?",
+ ["The Definition of Done","The Sprint Goal","The Product Goal","The release plan"],
+ "L’Increment contiene come impegno la Definition of Done.","DOD");
+S("What does the Product Goal describe?",
+ ["A future state of the product which can serve as a target for the Scrum Team to plan against","The objective for one Sprint","The quality standards of the Increment","The list of features for the next release"],
+ "Il Product Goal descrive uno stato futuro del prodotto, un obiettivo su cui pianificare.","PG");
+S("Where is the Product Goal found?",
+ ["In the Product Backlog","In the Sprint Backlog","In the Definition of Done","In a separate project charter"],
+ "Il Product Goal si trova nel Product Backlog.","PG");
+T("The Scrum Team must fulfill or abandon one Product Goal before taking on the next.",true,
+ "Frase della Guida.","PG");
+S("The Product Goal is:",
+ ["The long-term objective for the Scrum Team","The objective for the current Sprint","A list of features","A quality standard"],
+ "Il Product Goal è l’obiettivo a lungo termine dello Scrum Team.","PG");
+M("According to the Scrum Guide, a product:",2,
+ ["Is a vehicle to deliver value","Has a clear boundary, known stakeholders, and well-defined users or customers","Must be software","Must be a physical good"],
+ "Un prodotto è un veicolo di valore con confini chiari; può essere un servizio, un bene fisico o qualcosa di più astratto.","PG");
+S("What is the Sprint Goal?",
+ ["The single objective for the Sprint","The list of items selected for the Sprint","The long-term objective of the product","The Definition of Done for the Sprint"],
+ "Lo Sprint Goal è l’unico obiettivo dello Sprint.","SG");
+S("The Sprint Goal is a commitment by whom?",
+ ["The Developers","The Product Owner","The Scrum Master","The stakeholders"],
+ "La Guida: lo Sprint Goal è un impegno dei Developers.","SG");
+M("What does the Sprint Goal provide?",2,
+ ["Flexibility in terms of the exact work needed to achieve it","Coherence and focus, encouraging the Scrum Team to work together rather than on separate initiatives","A fixed list of tasks that cannot change","A contract with the stakeholders"],
+ "Lo Sprint Goal dà flessibilità sul lavoro esatto e crea coerenza e focus.","SG");
+S("When is the Sprint Goal created and where is it added?",
+ ["During Sprint Planning; it is added to the Sprint Backlog","During the Sprint Review; it is added to the Product Backlog","During refinement; it is added to the Definition of Done","During the first Daily Scrum; it is added to the Increment"],
+ "Lo Sprint Goal nasce nello Sprint Planning ed è aggiunto allo Sprint Backlog.","SG");
+S("During the Sprint, the work turns out to be different than the Developers expected. What should they do?",
+ ["Collaborate with the Product Owner to negotiate the scope of the Sprint Backlog without affecting the Sprint Goal","Change the Sprint Goal to fit the work","Extend the Sprint","Ask the Scrum Master to remove items"],
+ "I Developers collaborano con il PO per rinegoziare lo scope senza toccare lo Sprint Goal.","SG");
+S("What is the Definition of Done?",
+ ["A formal description of the state of the Increment when it meets the quality measures required for the product","A checklist owned by the Product Owner for accepting items","The acceptance criteria of a single item","A list of tasks for the Sprint"],
+ "Definizione della Guida.","DOD");
+S("When is an Increment born?",
+ ["The moment a Product Backlog item meets the Definition of Done","At the Sprint Review","When the Product Owner accepts the work","At the end of the Sprint"],
+ "‘The moment a Product Backlog item meets the Definition of Done, an Increment is born.’","DOD");
+S("A Product Backlog item does not meet the Definition of Done at the end of the Sprint. What happens to it?",
+ ["It cannot be released or even presented at the Sprint Review; it returns to the Product Backlog","It is presented as partially done","It is released if the Product Owner agrees","It moves automatically into the next Sprint Backlog"],
+ "Se non rispetta la DoD non si rilascia né si presenta: torna nel Product Backlog.","DOD");
+S("The Definition of Done is part of the organization’s standards. What does that mean for Scrum Teams?",
+ ["All Scrum Teams must follow it as a minimum","Scrum Teams may ignore it if they agree","Only the first Scrum Team must follow it","The Scrum Master decides whether it applies"],
+ "Se la DoD è uno standard dell’organizzazione, tutti i team devono seguirla come minimo.","DOD");
+S("The organization has no standard Definition of Done. Who must create one?",
+ ["The Scrum Team","The Scrum Master alone","The Product Owner alone","The quality department"],
+ "Se non esiste uno standard, lo Scrum Team deve creare una DoD adatta al prodotto.","DOD");
+S("Multiple Scrum Teams work together on the same product. What applies to their Definition of Done?",
+ ["They must mutually define and comply with the same Definition of Done","Each team defines its own","The strictest team’s DoD applies to the others only at release","The Product Owner writes it for everyone"],
+ "Più team sullo stesso prodotto devono definire insieme e rispettare la stessa DoD.","DOD");
+T("Scrum Teams working on the same product may each have a different Definition of Done.",false,
+ "Devono definire e rispettare la stessa DoD.","DOD");
+T("The Developers are required to conform to the Definition of Done.",true,
+ "Frase della Guida.","DOD");
+S("How does the Definition of Done create transparency?",
+ ["By providing everyone a shared understanding of what work was completed as part of the Increment","By listing the tasks of each Developer","By recording who approved each item","By setting deadlines"],
+ "La DoD dà a tutti una comprensione condivisa del lavoro completato.","DOD");
+T("A Scrum Team may have a Definition of Done that is more stringent than the organization’s standard.",true,
+ "Lo standard dell’organizzazione vale come minimo: il team può aggiungere criteri.","DOD");
+S("In which event does the Scrum Team explicitly inspect its Definition of Done?",
+ ["The Sprint Retrospective","The Daily Scrum","Sprint Planning","The Sprint Review"],
+ "Nella Retrospective si ispezionano individui, interazioni, processi, strumenti e Definition of Done.","RE");
+T("The Developers may change the Sprint Goal during the Sprint if it becomes inconvenient.",false,
+ "Durante lo Sprint non si fanno modifiche che mettono a rischio lo Sprint Goal; se diventa obsoleto, il PO può cancellare lo Sprint.","SP");
+S("Why is the Sprint Goal valuable for stakeholders?",
+ ["It communicates why the Sprint is valuable to them","It lists every feature that will be delivered","It guarantees a release date","It replaces the Sprint Review"],
+ "Topic One: lo Sprint Goal comunica agli stakeholder perché lo Sprint è di valore.","PL1");
+M("Which statements about the commitments in Scrum are true?",2,
+ ["Each artifact contains a commitment to ensure it provides information that enhances transparency and focus","Commitments exist to reinforce empiricism and the Scrum values","Commitments are signed contracts with stakeholders","Only the Increment has a commitment"],
+ "Ogni artefatto ha un impegno; gli impegni rafforzano empirismo e valori.","AR");
+S("The rest of the Product Backlog emerges to define:",
+ ["‘What’ will fulfill the Product Goal","‘How’ the Developers will work","‘Who’ will do each task","‘When’ releases will happen"],
+ "Il resto del Product Backlog emerge per definire cosa soddisferà il Product Goal.","PG");
+S("Who is accountable for developing and explicitly communicating the Product Goal?",
+ ["The Product Owner","The Scrum Master","The Developers","The stakeholders"],
+ "È una delle responsabilità del PO nella gestione del Product Backlog.","PO");
+T("If the Definition of Done is not an organizational standard, the Scrum Master creates it.",false,
+ "La crea lo Scrum Team.","DOD");
+S("The Product Owner learns mid-Sprint that the market has changed and the Sprint Goal no longer makes sense. What can the Product Owner do?",
+ ["Cancel the Sprint","Ask the Developers to change the Sprint Goal and continue","Wait for the Sprint Review to raise it","Ask the Scrum Master to decide"],
+ "Se lo Sprint Goal diventa obsoleto, solo il PO può cancellare lo Sprint.","SP");
+S("Which commitment provides the target against which the Scrum Team plans over the long term?",
+ ["The Product Goal","The Sprint Goal","The Definition of Done","The forecast"],
+ "Il Product Goal è l’obiettivo a lungo termine su cui il team pianifica.","PG");
+S("Which of the following could be a product, according to the Scrum Guide?",
+ ["A service, a physical product, or something more abstract","Only software applications","Only physical goods","Only internal tools"],
+ "La Guida: un prodotto può essere un servizio, un prodotto fisico o qualcosa di più astratto.","PG");
+
+// ---- VALORI ----
+topic("V");
+M("What are the five Scrum values?",5,
+ ["Commitment","Focus","Openness","Respect","Courage","Transparency","Simplicity"],
+ "I valori sono Commitment, Focus, Openness, Respect, Courage. Transparency è un pilastro.","VAL");
+S("According to the Scrum Guide, successful use of Scrum depends on:",
+ ["People becoming more proficient in living the five values","Strict adherence to a project plan","Using the right tools","Having experienced managers"],
+ "Frase iniziale della sezione Scrum Values.","VAL");
+S("‘The Scrum Team commits to achieving its goals and to supporting each other.’ Which value is this?",
+ ["Commitment","Focus","Respect","Openness"],
+ "È la descrizione del valore Commitment.","VAL");
+S("‘The primary focus is on the work of the Sprint to make the best possible progress toward these goals.’ Which value is this?",
+ ["Focus","Commitment","Courage","Openness"],
+ "È la descrizione del valore Focus.","VAL");
+S("‘The Scrum Team and its stakeholders are open about the work and the challenges.’ Which value is this?",
+ ["Openness","Courage","Respect","Focus"],
+ "È la descrizione del valore Openness.","VAL");
+S("‘Scrum Team members respect each other to be capable, independent people.’ Which value is this?",
+ ["Respect","Openness","Commitment","Focus"],
+ "È la descrizione del valore Respect.","VAL");
+S("‘Scrum Team members have the courage to do the right thing, to work on tough problems.’ Which value is this?",
+ ["Courage","Commitment","Focus","Respect"],
+ "È la descrizione del valore Courage.","VAL");
+S("What do the Scrum values give direction to?",
+ ["The Scrum Team’s work, actions, and behavior","The product roadmap","The organization’s budget","The order of the Product Backlog"],
+ "I valori orientano lavoro, azioni e comportamenti dello Scrum Team.","VAL");
+S("What happens when the Scrum values are embodied by the Scrum Team and the people they work with?",
+ ["The empirical Scrum pillars of transparency, inspection, and adaptation come to life, building trust","Scrum events are no longer needed","The Scrum Master role becomes unnecessary","The Definition of Done can be relaxed"],
+ "Frase finale della sezione Scrum Values.","VAL");
+T("The decisions that are made, the steps taken, and the way Scrum is used should reinforce the Scrum values, not diminish or undermine them.",true,
+ "Frase della sezione Scrum Values.","VAL");
+S("How do Scrum Team members learn and explore the values?",
+ ["As they work with the Scrum events and artifacts","In a dedicated training before the first Sprint","Through the Scrum Master’s weekly lectures","By reading the Scrum Guide every Sprint"],
+ "I membri imparano ed esplorano i valori lavorando con eventi e artefatti.","VAL");
+S("A Developer tells the Product Owner that a favorite feature will cause serious quality problems, even though the conversation is uncomfortable. Which value is most clearly shown?",
+ ["Courage","Focus","Commitment","Respect"],
+ "Avere il coraggio di fare la cosa giusta e affrontare problemi difficili.","VAL");
+S("At the Sprint Review, the team openly explains an unexpected integration problem instead of hiding it. Which value is most clearly shown?",
+ ["Openness","Focus","Commitment","Courage"],
+ "Essere aperti con gli stakeholder sul lavoro e sulle difficoltà.","VAL");
+S("A Developer politely postpones a side request so the team can keep working toward the Sprint Goal. Which value is most clearly shown?",
+ ["Focus","Respect","Openness","Courage"],
+ "Il focus è sul lavoro dello Sprint per progredire al meglio verso gli obiettivi.","VAL");
+S("Developers help a teammate finish a hard item so the Sprint Goal can be met. Which value is most clearly shown?",
+ ["Commitment","Openness","Respect","Courage"],
+ "Commitment include impegnarsi a raggiungere gli obiettivi e a sostenersi a vicenda.","VAL");
+S("Stakeholders trust the Developers as capable professionals and do not dictate how they do their work. Which value is most clearly shown?",
+ ["Respect","Focus","Courage","Commitment"],
+ "I membri del team sono rispettati come persone capaci e indipendenti da chi lavora con loro.","VAL");
+T("Transparency is one of the five Scrum values.",false,
+ "Transparency è un pilastro empirico, non un valore.","VAL");
+S("Which behavior undermines the Scrum values?",
+ ["Hiding a known defect to make the Sprint Review look better","Raising a risk as early as possible","Helping a teammate who is stuck","Saying no to work that would endanger the Sprint Goal"],
+ "Nascondere un difetto va contro openness e courage e riduce la trasparenza.","VAL");
+S("In the 2020 Scrum Guide, what does the value of Commitment refer to?",
+ ["The Scrum Team commits to achieving its goals and to supporting each other","Delivering every forecast item no matter what","Each Developer committing to individual tasks","Working overtime when needed"],
+ "Il commitment riguarda obiettivi e supporto reciproco, non la garanzia di consegnare tutto lo scope previsto.","VAL");
+S("Which pair is correctly matched?",
+ ["Courage: working on tough problems","Focus: being open about challenges","Openness: committing to goals","Respect: doing the right thing despite risk"],
+ "Courage è fare la cosa giusta e affrontare problemi difficili.","VAL");
+
+// ==== DOMANDE DIFFICILI (scenari in stile esame) ====
+level(1);
+topic("R");
+M("A member of the Scrum Team is both the Product Owner and one of the people working on Sprint Backlog items. Which statements are true?",2,
+ ["When working on Sprint Backlog items, this person takes part in the Daily Scrum as a Developer","This person remains accountable for effective Product Backlog management","The Scrum Guide forbids the Product Owner from doing development work","This person loses the authority to cancel the Sprint"],
+ "La Guida prevede che PO o SM che lavorano su elementi dello Sprint Backlog partecipino come Developers; le responsabilità del PO restano intatte.","DS");
+S("Two Scrum Teams work on the same product and disagree on how the Product Backlog should be ordered. Who decides?",
+ ["The single Product Owner of the product","The Scrum Masters of both teams together","The team with more Developers","A vote among all Developers"],
+ "Più team sullo stesso prodotto condividono un solo Product Owner, che è accountable per l’ordinamento.","ST");
+S("One Developer proposes becoming the ‘team lead’ who coordinates and assigns the others’ work. How does this fit the Scrum Guide?",
+ ["It does not fit: there are no hierarchies in the Scrum Team and the Developers self-manage who does what","It fits, as long as the Scrum Master approves","It fits for teams larger than seven people","It fits, if the Product Owner delegates this to the lead"],
+ "Nello Scrum Team non ci sono gerarchie: i membri decidono internamente chi fa cosa, quando e come.","ST");
+S("The Product Owner starts telling the Developers exactly how to implement an item, to save time. What is the best way to handle this?",
+ ["The Developers decide how to do the work; the Product Owner can explain the need and help them understand trade-offs","Follow the Product Owner, who is accountable for value","Let the Scrum Master decide the technical approach","Escalate to management to settle the dispute"],
+ "Il ‘come’ è a sola discrezione dei Developers. Il PO può influenzarli spiegando le esigenze e i compromessi.","PL3");
+S("A Scrum Master also works as one of the Developers on the same team. Which statement is correct?",
+ ["This is not forbidden; the person must still fulfill the Scrum Master accountability","This is forbidden by the Scrum Guide","The person must stop attending the Sprint Retrospective","The team must appoint a second Scrum Master"],
+ "La Guida non lo vieta: quando lavora sullo Sprint Backlog partecipa come Developer, ma resta accountable come Scrum Master.","DS");
+S("During the Sprint, a stakeholder asks a Developer directly for a ‘small extra change’. What should the Developer do?",
+ ["Refer the stakeholder to the Product Owner, since the Product Backlog is the single source of work","Do it quietly if it takes less than an hour","Add it to the Sprint Backlog and inform the Scrum Master","Refuse and ask the stakeholder to wait for the Sprint Review"],
+ "Il Product Backlog è l’unica fonte di lavoro e chi vuole cambiarlo deve convincere il PO.","PB");
+S("A busy Product Owner proposes that a committee of three business managers own and order the Product Backlog from now on. What is the best response?",
+ ["The Product Owner is one person, not a committee; the PO may delegate work but remains accountable","Accept, since stakeholders know the business best","Accept, if the Scrum Master chairs the committee","Accept for large products only"],
+ "Il PO è una persona sola. Può delegare il lavoro, ma resta accountable.","PO");
+S("For several Sprints in a row the Developers have not met the Sprint Goal. What should the Scrum Master do first?",
+ ["Help the Scrum Team inspect the causes, for example at the Sprint Retrospective, and find improvements","Make the Sprints longer","Report the Developers to management","Ask the Product Owner to stop setting Sprint Goals"],
+ "Il SM è accountable per l’efficacia del team: lo aiuta a ispezionare e migliorare, senza imporre soluzioni.","RE");
+S("Management wants to measure and compare the individual productivity of each Developer. What is the most appropriate Scrum Master response?",
+ ["Help management understand that the whole Scrum Team is accountable for a valuable Increment each Sprint","Collect the data and share it weekly","Ask the Product Owner to rate each Developer","Use the Daily Scrum to collect the measures"],
+ "L’intero Scrum Team è accountable per l’Increment; il SM aiuta l’organizzazione a capire l’approccio empirico.","ST");
+S("The Developers say they cannot start an item because a specialist skill is missing from the team. Which statement is most aligned with the Scrum Guide?",
+ ["The Scrum Team should have all the skills needed to create value each Sprint, sharing or acquiring skills as needed","The Product Owner must do the specialist work","The item should be removed from the Product Backlog","The Scrum Master must hire a specialist immediately"],
+ "Il team è cross-functional: ha nel complesso le competenze necessarie e le condivide o acquisisce quando serve.","ST");
+
+topic("E");
+S("While decomposing work in Sprint Planning, the Developers realize the selected items will not fit in the Sprint. What should happen?",
+ ["They discuss it with the Product Owner and adjust the selection before Sprint Planning ends","They keep all items and work overtime","They extend Sprint Planning into the next day","The Scrum Master removes the lowest items"],
+ "In Sprint Planning i Developers selezionano gli elementi e il team li affina; lo Sprint Goal va finalizzato prima della fine dell’evento.","PL2");
+S("Halfway through the Sprint, the Developers see they will finish the forecast work early. What should they do?",
+ ["Work with the Product Owner to identify additional Product Backlog items","Start the next Sprint early","Spend the time on personal training only","Wait idle so the forecast stays accurate"],
+ "Lo scope dello Sprint Backlog si può rinegoziare con il PO man mano che si impara di più.","SP");
+S("The Scrum Master is on vacation for a week. What should happen with the Daily Scrum?",
+ ["The Developers hold it as usual; it is their event","It is skipped until the Scrum Master returns","The Product Owner must run it","It becomes a weekly meeting"],
+ "Il Daily Scrum è un evento per i Developers e non dipende dalla presenza del SM.","DS");
+S("At the end of a Sprint, nothing meets the Definition of Done. What should happen with the Sprint Review?",
+ ["It still takes place to inspect the outcome and adapt, but no undone work is presented as an Increment","It is cancelled","The undone work is demonstrated anyway","The Sprint is extended until something is Done"],
+ "Il lavoro non Done non si presenta, ma l’evento serve comunque a ispezionare il risultato e adattare.","SR");
+S("The Developers want to move from two-week to three-week Sprints because items are often not finished. What is the best first step?",
+ ["Inspect the causes first, for example at the Sprint Retrospective, since longer Sprints can increase complexity and risk","Change the length immediately","Let the Product Owner decide alone","Change it only for the next Sprint and then go back"],
+ "Sprint troppo lunghi possono invalidare lo Sprint Goal e aumentare complessità e rischio; prima conviene capire le cause.","SP");
+S("Mid-Sprint, the Developers hit an impediment they can resolve themselves. What should they do?",
+ ["Resolve it, since they are self-managing","Wait for the Scrum Master to remove it","Log it and discuss it at the Sprint Retrospective","Ask the Product Owner for permission"],
+ "Il team è self-managing; il SM interviene per far rimuovere gli impedimenti che il team non riesce a risolvere.","ST");
+T("The Scrum Team may refine Product Backlog items during Sprint Planning.",true,
+ "Topic Two: lo Scrum Team può affinare gli elementi durante lo Sprint Planning.","PL2");
+T("Only Product Backlog items that are already fully refined with acceptance criteria may be discussed in Sprint Planning.",false,
+ "La Guida non parla di acceptance criteria e permette di affinare gli elementi durante lo Sprint Planning.","PL2");
+S("A stakeholder asks to join every Daily Scrum to follow progress. What is most appropriate?",
+ ["Explain that the Daily Scrum is for the Developers, and point to the Sprint Review and the visible Sprint Backlog for transparency","Invite the stakeholder to lead it","Move status updates for the stakeholder into the Daily Scrum","Cancel the Daily Scrum and send a written report"],
+ "Il Daily Scrum è per i Developers e riguarda lo Sprint Goal; la trasparenza per gli stakeholder passa da artefatti e Sprint Review.","DS");
+
+topic("A");
+S("Stakeholders ask for a fully estimated Product Backlog covering the next twelve months. What is the best response?",
+ ["Explain that the Product Backlog is emergent; refine enough for the coming Sprints and adapt as more is learned","Produce detailed estimates for every item now","Freeze the Product Backlog for the year","Ask the Scrum Master to estimate everything"],
+ "Il Product Backlog è emergente; il SM aiuta a stabilire una pianificazione empirica per un ambiente complesso.","PB");
+S("Mid-Sprint, the Developers discover additional work that is needed to meet the Sprint Goal. What should they do?",
+ ["Add it to the Sprint Backlog","Put it in the Product Backlog for a future Sprint","Ask the Product Owner to approve each task","Ignore it until the Sprint Retrospective"],
+ "Lo Sprint Backlog è il piano dei Developers ed è aggiornato durante lo Sprint man mano che si impara.","SB");
+S("The Developers find a defect in functionality delivered in a previous Sprint. It does not affect the current Sprint Goal. What should happen?",
+ ["It is added to the Product Backlog and ordered by the Product Owner","It must be fixed immediately, whatever the Sprint Goal","The Sprint is cancelled","The Scrum Master decides when to fix it"],
+ "Il Product Backlog è l’unica fonte del lavoro; il PO ne decide l’ordine.","PB");
+T("The work in the Sprint Backlog must be broken down into tasks of one day or less.",false,
+ "La Guida dice che questo si fa ‘spesso’, non che sia obbligatorio.","PL3");
+S("An Increment meets the Definition of Done on day three of the Sprint and the Product Owner wants to release it now. Is this allowed?",
+ ["Yes; an Increment may be delivered to stakeholders before the end of the Sprint","No; releases happen only after the Sprint Review","No; only the Scrum Master may approve a release","Only if the Sprint is cancelled"],
+ "La Sprint Review non è mai un cancello per il rilascio di valore.","INC");
+M("Which statements describe what is presented at the Sprint Review?",2,
+ ["Only work that meets the Definition of Done","The sum of the Increments, including any already delivered earlier in the Sprint","Undone work, clearly flagged as such","Only work that has not yet been released"],
+ "Si presenta la somma degli Increment; il lavoro non Done non si presenta.","INC");
+S("Management wants to compare the velocity of several Scrum Teams to rank them. What is the best response?",
+ ["Explain that the Scrum Guide does not define velocity and that sizing is decided by each team’s Developers, so such comparisons are unreliable","Normalize story points across teams","Rank the teams by points delivered","Ask the Scrum Masters to estimate for all teams"],
+ "Il dimensionamento è dei Developers che fanno il lavoro e la velocity non è nella Guida.","PB");
+S("During the Sprint, the Developers want to drop an item from the Sprint Backlog because it turned out much bigger than expected. What is the correct approach?",
+ ["Negotiate the scope with the Product Owner, without affecting the Sprint Goal","Drop it silently","Ask the Scrum Master for approval","Keep it and lower the quality to finish it"],
+ "Se il lavoro risulta diverso, i Developers rinegoziano lo scope con il PO senza toccare lo Sprint Goal.","SG");
+S("Who must be able to understand the Product Backlog for it to be useful?",
+ ["Everyone working on the product and its stakeholders; the Product Owner is accountable for making it transparent, visible and understood","Only the Product Owner","Only the Developers","Only the Scrum Master"],
+ "Il PO è accountable perché il Product Backlog sia trasparente, visibile e compreso.","PO");
+
+topic("C");
+S("Near the end of the Sprint, one less important item will not be Done, but the Sprint Goal can still be met. What should happen?",
+ ["Continue the Sprint; the undone item returns to the Product Backlog","Cancel the Sprint","Extend the Sprint by one day","Lower the Definition of Done for that item"],
+ "Lo Sprint Goal è raggiunto; l’elemento non Done torna nel Product Backlog.","DOD");
+S("To finish more items this Sprint, the Developers propose skipping some steps of the Definition of Done. What is the correct response?",
+ ["Not acceptable: quality does not decrease during the Sprint and work that does not meet the DoD is not part of the Increment","Acceptable if the Product Owner agrees","Acceptable for the last Sprint before a release","Acceptable if the steps are done next Sprint"],
+ "Durante lo Sprint la qualità non cala e il lavoro non conforme alla DoD non è un Increment.","SP");
+S("In Sprint Planning, the selected items are unrelated and the team cannot find a single objective. What is the best approach?",
+ ["Still craft one Sprint Goal that gives coherence; the selection may need to change to support it","Skip the Sprint Goal this time","Set one Sprint Goal per item","Let each Developer define a personal goal"],
+ "Lo Sprint Goal è l’unico obiettivo dello Sprint e crea coerenza e focus; va finalizzato nello Sprint Planning.","SG");
+S("A new Scrum Team starts in an organization that has no Definition of Done. What should happen?",
+ ["The Scrum Team creates a Definition of Done appropriate for the product","They work without one until the organization creates it","The Scrum Master writes it alone","The Product Owner defines it during the Sprint Review"],
+ "Se non c’è uno standard dell’organizzazione, lo Scrum Team deve creare una DoD adatta al prodotto.","DOD");
+S("Two Scrum Teams on the same product have different Definitions of Done. What should they do?",
+ ["Mutually define and comply with the same Definition of Done","Keep both and integrate at release time","Use the less strict one","Let each Product Owner decide"],
+ "Più team sullo stesso prodotto devono definire insieme e rispettare la stessa DoD.","DOD");
+S("The Product Goal has been achieved. What happens next?",
+ ["The Product Owner develops and communicates the next Product Goal for the team to take on","The Scrum Team is dissolved","The Product Backlog is closed","Sprints stop until a new project is approved"],
+ "Il team raggiunge o abbandona un Product Goal prima di prendere il successivo; il PO lo sviluppa e lo comunica.","PG");
+S("How many Product Goals should a Scrum Team be working toward at the same time?",
+ ["One","One per Sprint","As many as there are stakeholders","Up to three"],
+ "Il team si concentra su un obiettivo alla volta: deve raggiungere o abbandonare un Product Goal prima del successivo.","PG");
+T("If the Sprint Goal is not met, the Sprint must be cancelled.",false,
+ "Si cancella solo se lo Sprint Goal diventa obsoleto, e solo il PO può farlo.","SP");
+S("Mid-Sprint, the Developers realize the Sprint Goal is still relevant but may not be fully achieved. What should they do?",
+ ["Collaborate with the Product Owner as soon as possible to adjust the scope of the Sprint Backlog","Ask the Product Owner to cancel the Sprint","Change the Sprint Goal on their own","Wait for the Sprint Review to mention it"],
+ "Si rinegozia lo scope con il PO; la cancellazione è solo per uno Sprint Goal obsoleto.","SG");
+S("How does the Definition of Done relate to individual Product Backlog items?",
+ ["Each item must meet the Definition of Done to become part of an Increment","It applies only to the last item of the Sprint","It applies only to items that will be released","Each item has its own Definition of Done"],
+ "Nel momento in cui un elemento soddisfa la DoD nasce un Increment.","DOD");
+
+topic("V");
+S("A manager says the team can ignore the Scrum values because it already runs all the Scrum events. What is the best response?",
+ ["Successful use of Scrum depends on living the values; without them the events lose much of their value","That is correct; events are what matter","Values only apply to the Scrum Master","Values are optional extras for mature teams"],
+ "Il successo di Scrum dipende dal vivere i valori; con i valori i pilastri empirici prendono vita.","VAL");
+T("The Scrum values apply only to the Scrum Team, not to the stakeholders.",false,
+ "La Guida coinvolge anche gli stakeholder, per esempio nella openness, e parla delle persone con cui il team lavora.","VAL");
+S("A Developer stays silent about a design they believe is wrong because the architect is very senior. Which value is most lacking?",
+ ["Courage","Focus","Commitment","Openness"],
+ "Courage: fare la cosa giusta e affrontare problemi difficili.","VAL");
+S("The team agrees to stop working on three side projects so it can concentrate on the Sprint Goal. Which value is this?",
+ ["Focus","Respect","Courage","Openness"],
+ "Focus: il lavoro dello Sprint per progredire al meglio verso gli obiettivi.","VAL");
+S("Where do Scrum Team members learn and practise the Scrum values?",
+ ["As they work with the Scrum events and artifacts","Only in formal Scrum training","Only during the Sprint Retrospective","In one-to-one sessions with the Scrum Master"],
+ "I valori si imparano ed esplorano lavorando con eventi e artefatti.","VAL");
+S("According to the Scrum Guide, what builds trust in Scrum?",
+ ["Living the values, which brings transparency, inspection and adaptation to life","Detailed contracts with stakeholders","Strict reporting to management","Using the same tools across teams"],
+ "Quando i valori sono incarnati, i pilastri empirici prendono vita costruendo fiducia.","VAL");
+
+topic("T");
+S("A team wants to fix a detailed plan for the next six months and follow it strictly. Which part of Scrum theory does this most conflict with?",
+ ["Empiricism: decisions are made based on what is observed, with frequent inspection and adaptation","Lean thinking: reducing waste","The Scrum values","Self-management"],
+ "Empirismo: conoscenza dall’esperienza e decisioni basate su ciò che si osserva.","TH");
+S("The Developers hide that the Increment is not integrated, and the Product Owner plans a release based on it. Which pillar is compromised first?",
+ ["Transparency","Inspection","Adaptation","Courage"],
+ "Senza trasparenza l’ispezione è fuorviante e le decisioni riducono il valore e aumentano il rischio.","TR");
+S("Every Sprint Retrospective produces action items, but nothing ever changes. Which statement from the Scrum Guide applies best?",
+ ["Inspection without adaptation is considered pointless","Inspection without transparency is misleading","Scrum is purposefully incomplete","Scrum is immutable"],
+ "‘Inspection without adaptation is considered pointless.’","IN");
+S("Teams must ask a central office for approval before changing their way of working. What effect does the Scrum Guide predict?",
+ ["Adaptation becomes more difficult because the people involved are not empowered or self-managing","Transparency increases","Inspection becomes unnecessary","Nothing, as long as Sprints are short"],
+ "La Guida: l’adattamento è più difficile quando le persone non sono empowered o self-managing.","AD");
+S("A company replaces the Product Owner with a requirements committee but keeps all events, calling it ‘Scrum with adjustments’. What is true according to the Scrum Guide?",
+ ["The result is not Scrum, since Scrum exists only in its entirety","It is still Scrum because the events are kept","It is Scrum if the committee has one chair","It is Scrum if the Scrum Master approves"],
+ "End Note: implementare solo parti di Scrum è possibile, ma il risultato non è Scrum.","END");
+S("Why hold the Daily Scrum even on days when ‘nothing seems to have changed’?",
+ ["Frequent inspection of progress toward the Sprint Goal detects undesirable variances early","Because management needs the status","To fill the 15 minutes","To produce a written report"],
+ "Artefatti e progressi verso gli obiettivi vanno ispezionati frequentemente per scoprire varianze o problemi.","IN");
+S("Which scenario best illustrates empiricism in Scrum?",
+ ["After feedback at the Sprint Review, the Product Owner reorders the Product Backlog","The team follows the original plan despite new information","The Scrum Master sets targets for the next quarter","The Developers estimate all items once at the start"],
+ "Si decide in base a ciò che si osserva: ispezione alla Review, adattamento del backlog.","TH");
+S("Which statement about Scrum and other practices is correct?",
+ ["Various processes, techniques and methods can be used within the framework","Scrum forbids practices it does not describe","Scrum requires Kanban boards","Scrum replaces all engineering practices"],
+ "Dentro il framework si possono usare vari processi, tecniche e metodi.","DEF");
+level(0);
+markHard(["R21","R23","R31","R32","R37","R39","R46","R49","T24","E35","E36","E56","A32","C12","C15","C30","V12","V13","V14","V15","V16","V18"]);
+
+
+const byId={};Q.forEach(x=>byId[x.id]=x);
+const WORD={2:"two",3:"three",4:"four",5:"five"};
+const EXAM_N=80,EXAM_MS=60*60*1000,PASS=85,MIN_N=5,KEY="psm1-sim-v1";
+const LVL=[[0,"Fedeli alla Guida"],[1,"Più complesse"]];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const same=(x,y)=>x.length===y.length&&[...x].sort().every((v,i)=>v===[...y].sort()[i]);
+const fmt=ms=>{const s=Math.max(0,Math.round(ms/1000));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
+const dstr=t=>new Date(t).toLocaleString("it-IT",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+
+let db={hist:[],qs:{}},sess=null,ui={view:"home",res:null,filt:"no",lock:false};
+let P={qf:1,ql:0,xl:0,pz:1,nf:1};
+const seenN=id=>(db.qs[id]||{}).n||0;
+const prio=arr=>shuf(arr).sort((a,b)=>seenN(a.id)-seenN(b.id));
+const lvPool=(lv,t)=>Q.filter(q=>(lv?q.d:!q.d)&&(!t||q.t===t));
+const newLeft=(lv,t)=>lvPool(lv,t).filter(q=>!db.qs[q.id]).length;
+const load=()=>{try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s){db=Object.assign(db,s.db||{});sess=s.sess||null}}catch(e){}};
+const save=()=>{db.pref2=P;touchSess();try{localStorage.setItem(KEY,JSON.stringify({db,sess}))}catch(e){};cloudSave()};
+
+
+/* ---------- cloud sync (account) ---------- */
+const C={d:null,base:null,ready:false,last:{},timer:null,sj:""};
+const J=x=>JSON.stringify(x);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function setSync(on){const e=$("sync");if(e)e.textContent=on?"Dati salvati sul tuo account: li ritrovi su ogni dispositivo.":"Dati salvati solo su questo dispositivo."}
+function touchSess(){const j=J(sess);if(j!==C.sj){C.sj=j;db.supd=Date.now()}}
+async function cloudInit(){
+ try{
+  if(!window.claude||!window.claude.use)return setSync(0);
+  const [u,d]=await Promise.all([window.claude.use("user"),window.claude.use("db")]);
+  if(!u||!d)return setSync(0);
+  const id=await u.id();if(!id)return setSync(0);
+  C.d=d;C.base="data/users/"+id;
+  let st,ss,hs,ok=false;
+  for(let k=0;k<4;k++){
+   [st,ss,hs]=await Promise.all([d.doc(C.base+"/stats").get(),d.doc(C.base+"/sess").get(),d.collection(C.base+"/lists/hist").get()]);
+   const cached=[st,ss,hs].some(x=>x&&x.metadata&&x.metadata.fromCache);
+   if(!cached){ok=true;break}
+   await sleep(2000);
+  }
+  if(!ok)return setSync(0);
+  // stats
+  if(st.exists){const c=JSON.parse(st.data().j||"{}");
+   Object.entries(c.qs||{}).forEach(([k,v])=>{if(!db.qs[k]||v.n>db.qs[k].n)db.qs[k]=v});
+   if(c.pref2)P=Object.assign(P,c.pref2)}
+  // history
+  const map={};db.hist.forEach(h=>map[h.d]=h);const local=new Set(db.hist.map(h=>h.d)),cloudIds=new Set();
+  hs.docs.forEach(x=>{try{const h=JSON.parse(x.data().j);map[h.d]=h;cloudIds.add(h.d)}catch(e){}});
+  db.hist=Object.values(map).sort((a,b)=>b.d-a.d).slice(0,60);
+  // session: newest wins
+  if(ss.exists&&ui.view!=="quiz"){const c=ss.data();if((c.upd||0)>(db.supd||0)){sess=c.s?JSON.parse(c.s):null;if(sess)sess.runAt=null;db.supd=c.upd;C.sj=J(sess)}}
+  C.ready=true;setSync(1);
+  for(const h of db.hist)if(local.has(h.d)&&!cloudIds.has(h.d))await cloudHist(h);
+  try{localStorage.setItem(KEY,JSON.stringify({db,sess}))}catch(e){}
+  await cloudFlush();
+  if(ui.view==="home")home();
+ }catch(e){setSync(0)}
+}
+function cloudSave(){if(!C.ready)return;clearTimeout(C.timer);C.timer=setTimeout(cloudFlush,1500)}
+async function cloudFlush(){
+ if(!C.ready)return;clearTimeout(C.timer);
+ const stats=J({qs:db.qs,pref2:P}),se=J(sess);
+ try{
+  if(stats!==C.last.stats){C.last.stats=stats;await C.d.doc(C.base+"/stats").set({j:stats,upd:Date.now()})}
+  if(se!==C.last.sess){C.last.sess=se;await C.d.doc(C.base+"/sess").set({s:sess?se:"",upd:db.supd||Date.now()})}
+ }catch(e){C.last={}}
+}
+async function cloudHist(h){if(!C.ready)return;try{await C.d.doc(C.base+"/lists/hist/"+h.d).set({j:J(h)})}catch(e){}}
+async function cloudReset(old){if(!C.ready)return;try{for(const h of old)await C.d.doc(C.base+"/lists/hist/"+h.d).delete()}catch(e){}await cloudFlush()}
+
+/* ---------- timer ---------- */
+const quick=()=>sess&&sess.mode==="quick";
+const timed=()=>sess&&(quick()||sess.left!=null);
+const run=()=>sess.runAt?Date.now()-sess.runAt:0;
+const rem=()=>sess.left-run();
+const elapsed=()=>(sess.el||0)+run();
+function pauseT(){if(sess&&sess.runAt){const d=Date.now()-sess.runAt;if(quick())sess.el=(sess.el||0)+d;else if(sess.left!=null)sess.left-=d;sess.runAt=null;save()}}
+function resumeT(){if(timed()&&!sess.runAt){sess.runAt=Date.now();save()}}
+
+/* ---------- stats ---------- */
+function topicStats(){return ORD.map(t=>{let n=0,c=0;Q.forEach(q=>{const s=db.qs[q.id];if(q.t===t&&s){n+=s.n;c+=s.n-s.w}});return{t,n,c,p:n?Math.round(c/n*100):null}})}
+const wrongIds=t=>Q.filter(q=>{const s=db.qs[q.id];return(!t||q.t===t)&&s&&(s.last===0||(s.n>=3&&s.w/s.n>0.5))}).map(q=>q.id);
+function record(id,ok){const s=db.qs[id]||{n:0,w:0};s.n++;if(!ok)s.w++;s.last=ok?1:0;db.qs[id]=s}
+function advice(){
+ const st=topicStats(),bad=st.filter(s=>s.n>=MIN_N&&s.p<PASS).sort((a,b)=>a.p-b.p),good=st.filter(s=>s.n>=MIN_N&&s.p>=PASS).sort((a,b)=>b.p-a.p),few=st.filter(s=>s.n<MIN_N);
+ let h="";
+ if(bad.length)h+=`<div class="lbl">Da ripassare</div><div class="hist">${bad.map(s=>`<div class="ad"><div><b>${TOP[s.t]}</b><small>${s.p}% giuste su ${s.n} risposte</small></div><a class="mini" href="${GUIDE}#${TANC[s.t]}" target="_blank" rel="noopener">Guida ↗</a><button class="mini y" data-rq="${s.t}">Ripassa</button></div>`).join("")}</div>`;
+ if(good.length)h+=`<div class="lbl" style="margin-top:14px">Vai bene</div><p class="note">${good.map(s=>`${TOP[s.t]} ${s.p}%`).join(" · ")}</p>`;
+ if(few.length)h+=`<p class="note">${bad.length||good.length?"Ancora pochi dati su: ":"Rispondi ad almeno "+MIN_N+" domande per argomento e ti dico dove ripassare. Mancano: "}${few.map(s=>TOP[s.t]).join(", ")}.</p>`;
+ return h;
+}
+
+
+/* ---------- readiness ---------- */
+const clamp=x=>Math.max(0,Math.min(1,x));
+function readiness(){
+ const ex=db.hist.filter(h=>h.mode==="exam"),lastEx=ex[0],best=ex.length?Math.max(...ex.map(h=>h.pct)):null;
+ let rn=0,rc=0;for(const h of db.hist){for(const r of h.items){const q=byId[r[0]];if(!q)continue;rn++;if(same(r[1],q.a))rc++;if(rn>=160)break}if(rn>=160)break}
+ const racc=rn?Math.round(rc/rn*100):null;
+ let hn=0,hc=0;Q.forEach(q=>{const s=db.qs[q.id];if(q.d&&s){hn+=s.n;hc+=s.n-s.w}});const hacc=hn?Math.round(hc/hn*100):null;
+ const st=topicStats(),missing=st.filter(s=>s.n<MIN_N),weak=st.filter(s=>s.n>=MIN_N).sort((a,b)=>a.p-b.p)[0];
+ const seen=Q.filter(q=>db.qs[q.id]).length,cov=Math.round(seen/Q.length*100);
+ const totalAns=Object.values(db.qs).reduce((s,x)=>s+x.n,0);
+ if(!totalAns)return null;
+ const practice=[
+  {t:"Argomenti",ok:!missing.length&&weak&&weak.p>=85,warn:!missing.length&&weak&&weak.p>=75,
+   v:missing.length?`Pochi dati su ${missing.map(s=>TOP[s.t]).join(", ")}`:`Il più debole è ${TOP[weak.t]} con ${weak.p}%`,
+   g:"Obiettivo: tutti gli argomenti almeno all'85%",n:missing.length?`Fai qualche domanda su ${TOP[missing[0].t]}`:`Ripassa ${TOP[weak.t]}`,
+   k:missing.length?0:clamp((weak.p-65)/20)},
+  {t:"Domande difficili",ok:hn>=30&&hacc>=85,warn:hn>=10&&hacc>=75,
+   v:hn?`${hacc}% giuste su ${hn} risposte a scenario`:"Ancora nessuna risposta a scenario",
+   g:"Obiettivo: almeno 85% su almeno 30 risposte a scenario",n:"Allenati sulle domande a scenario",
+   k:hacc==null?0:clamp((hacc-65)/20)*clamp(hn/30)},
+  {t:"Copertura della banca",ok:cov>=90,warn:cov>=60,v:`Viste ${seen} domande su ${Q.length} (${cov}%)`,
+   g:"Obiettivo: averne viste almeno il 90%",n:"Vedi le domande che non hai ancora incontrato",k:clamp(cov/90)},
+  {t:"Risposte recenti",ok:rn>=80&&racc>=90,warn:rn>=30&&racc>=80,v:rn?`${racc}% giuste nelle ultime ${rn} risposte`:"Nessuna risposta recente",
+   g:"Obiettivo: almeno 90% sulle ultime 80 risposte o più",n:"Continua ad allenarti finché la percentuale non sale",
+   k:racc==null?0:clamp((racc-70)/20)*clamp(rn/80)}];
+ const exam={t:"Esame classico completo",ok:!!lastEx&&lastEx.pct>=PASS,warn:!!lastEx&&lastEx.pct>=75,
+   v:lastEx?`Ultimo: ${lastEx.pct}%${ex.length>1?" · migliore "+best+"%":""}`:"Nessun esame classico fatto",
+   g:"Obiettivo: superarlo con almeno l'85% quando l'allenamento è tutto verde",n:"Fai l'Esame classico completo finché non lo superi con almeno l'85%",
+   k:lastEx?clamp((lastEx.pct-70)/15):0};
+ const practiceOk=practice.every(r=>r.ok),allOk=practiceOk&&exam.ok;
+ let score=Math.round(100*(.35*exam.k+.15*practice[0].k+.15*practice[1].k+.15*practice[2].k+.2*practice[3].k));
+ score=allOk?Math.min(95,Math.max(score,85)):Math.min(score,84);
+ const verdict=allOk?"Pronto":practiceOk?"Vai all'esame completo":score>=75?"Quasi pronto":score>=50?"A metà strada":"Non ancora";
+ const stage=allOk?3:practiceOk?2:1;
+ return{score,verdict,practice,exam,stage,next:practice.find(r=>!r.ok)};
+}
+function renderReady(){
+ const r=readiness(),el=$("ready");if(!el)return;
+ if(!r){el.innerHTML=`<p class="note" style="margin:0 0 14px">Ancora nessuna risposta: inizia e qui vedrai quanto sei pronto e perché.</p><button class="btn y" data-go="improve">Parti per migliorare</button>`;return}
+ const mk=x=>x.ok?["ok","✓"]:x.warn?["wa","!"]:["no","✕"];
+ const row=x=>{const[c,i]=mk(x);return `<div class="rdr"><span class="rk ${c}">${i}</span><div><b>${esc(x.t)}</b><small>${esc(x.v)}</small><small class="g">${esc(x.g)}</small></div></div>`};
+ const msg=r.stage===1?`<b>Prossimo passo:</b> ${esc(r.next.n)}. Il pulsante sceglie le domande che fanno salire di più la percentuale.`
+  :r.stage===2?`<b>Sei pronto per il programma.</b> Ora fai l'Esame classico completo, e ripetilo finché non lo superi con almeno l'85%.`
+  :`<b>Sei pronto.</b> Prima di comprare l'esame vero, fai il 100% allo Scrum Open per 3 volte di fila.`;
+ const btn=r.stage===2?`<button class="btn y" data-go="exam">Fai l'esame completo</button>`:`<button class="btn y" data-go="improve">Parti per migliorare</button>`;
+ el.innerHTML=`<div class="rdh"><strong>${r.score}%</strong><div><b>${r.verdict}</b><span>livello di fiducia per l'esame</span></div></div>
+ <div class="bar2"><i style="width:${r.score}%"></i></div>${btn}<p class="rdn" style="margin-top:14px">${msg}</p>
+ <div class="lbl">1 · Allenamento</div><div class="rdl">${r.practice.map(row).join("")}</div>
+ <div class="lbl" style="margin-top:14px">2 · Esame completo</div><div class="rdl">${row(r.exam)}
+ <div class="rdr"><span class="rk wa">?</span><div><b>Scrum Open ufficiale</b><small>Non lo posso misurare: controllalo tu</small><small class="g">Obiettivo: 100% per 3 volte di fila su <a href="https://www.scrum.org/scrum-open" target="_blank" rel="noopener">scrum.org/scrum-open</a></small></div></div></div>
+ <p class="note">È una stima basata sulle tue risposte a questa banca. L'esame vero ha domande diverse, per questo gli obiettivi dell'allenamento sono più alti dell'85%.</p>`;
+}
+/* ---------- targeted practice ---------- */
+function pickTargeted(){
+ const r=readiness(),recent=new Set(sess.asked.slice(-6)),asked=new Set(sess.asked);
+ const avail=(arr,allowRepeat)=>arr.filter(q=>!recent.has(q.id)&&(allowRepeat||!asked.has(q.id)));
+ const buckets=[];
+ const wr=new Set(wrongIds());
+ buckets.push({w:4,why:"Errore da sistemare",list:avail(Q.filter(q=>wr.has(q.id)),true)});
+ const st=topicStats(),weakT=st.filter(s=>s.n<MIN_N||s.p<PASS).map(s=>s.t);
+ if(weakT.length)buckets.push({w:3,why:"Argomento da rafforzare",list:avail(Q.filter(q=>weakT.includes(q.t)))});
+ if(r&&!r.practice[1].ok)buckets.push({w:2,why:"Domanda a scenario",list:avail(Q.filter(q=>q.d))});
+ if(!r||!r.practice[2].ok)buckets.push({w:2,why:"Mai vista",list:avail(Q.filter(q=>!db.qs[q.id]))});
+ buckets.push({w:1,why:"Ripasso",list:avail(Q)});
+ const ok=buckets.filter(b=>b.list.length);
+ let pickB=ok[ok.length-1];
+ if(!pickB){sess.asked=[];return{id:shuf(Q)[0].id,why:"Ripasso"}}
+ let x=Math.random()*ok.reduce((s,b)=>s+b.w,0);for(const b of ok){if((x-=b.w)<0){pickB=b;break}}
+ const q=prio(pickB.list)[0];
+ return{id:q.id,why:pickB.why+(pickB.why==="Argomento da rafforzare"?" · "+TOP[q.t]:"")};
+}
+function startImprove(){
+ sess={mode:"quick",label:"Parti per migliorare",fb:true,nf:false,lvl:3,top:null,pool:null,items:[],queue:[],asked:[],el:0,left:null,pz:0,i:0,start:Date.now(),runAt:null};
+ sess.items.push(mkItem(byId[nextId()]));save();quiz();
+}
+/* ---------- home ---------- */
+function home(){
+ ui.view="home";show("vHome");
+ $("hCount").textContent=Q.length+" domande nella banca, di cui "+Q.filter(q=>q.d).length+" più complesse a scenario.";
+ const ex=db.hist.filter(h=>h.mode==="exam");
+ $("kN").textContent=ex.length;
+ $("kBest").textContent=ex.length?Math.max(...ex.map(h=>h.pct))+"%":"—";
+ $("kAns").textContent=Object.values(db.qs).reduce((s,x)=>s+x.n,0);
+ const r=$("resume");
+ if(sess){r.classList.remove("hide");const done=sess.items.filter(i=>i.sel.length).length;
+  $("rT").textContent=sess.label+" in pausa";
+  $("rS").textContent=quick()?done+" domande · "+fmt(elapsed()):done+" di "+sess.items.length+" risposte"+(sess.left!=null?" · "+fmt(rem())+" rimasti":"");}
+ else r.classList.add("hide");
+ const ch=(on,attr,v,txt)=>`<button class="chip${on?" on":""}" data-${attr}="${v}">${txt}</button>`;
+ $("cQF").innerHTML=[[1,"Subito, con spiegazione"],[0,"Solo alla fine"]].map(([v,l])=>ch(P.qf===v,"qf",v,l)).join("");
+ const nw=wrongIds().length;
+ $("cQL").innerHTML=LVL.concat([[2,"I miei errori ("+nw+")"]]).map(([v,l])=>ch(P.ql===v,"ql",v,l)).join("");
+ $("bQuick").disabled=P.ql===2&&!nw;$("bQuick").textContent=P.ql===2?(nw?(nw===1?"Rifai 1 errore":"Rifai i "+nw+" errori"):"Nessun errore da rifare"):"Inizia";
+ $("cXL").innerHTML=LVL.map(([v,l])=>ch(P.xl===v,"xl",v,l)).join("");
+ $("oPz").checked=!!P.pz;$("oNfQ").checked=$("oNfX").checked=!!P.nf;
+ const nl=(lv)=>{const n=newLeft(lv),t=lvPool(lv).length;return n?`(${n} nuove su ${t})`:`(tutte già viste: ${t})`};
+ $("nfQ").textContent=P.ql===2?"":nl(P.ql);$("nfX").textContent=nl(P.xl);
+ $("mast").innerHTML=topicStats().map(s=>`<div class="tr"><span>${TOP[s.t]}</span><span class="t"><i class="${s.p!=null&&s.p<PASS?"lo":""}" style="width:${s.p||0}%"></i></span><em>${s.p==null?"—":s.p+"%"}</em></div>`).join("");
+ $("hAdv").innerHTML=advice();
+ renderReady();
+ $("hist").innerHTML=db.hist.length?db.hist.map((h,i)=>{const lab=h.label||(h.mode==="exam"?"Esame":"Allenamento"),gr=h.mode==="exam"||h.timed;
+  return `<button class="hi" data-h="${i}"><div><b>${esc(lab)}</b><small>${esc(dstr(h.d))} · ${h.c}/${h.n} · ${fmt(h.dur)}</small></div>${gr?`<span class="badge ${h.pass?"p":"f"}">${h.pass?"Superato":"Sotto 85%"}</span>`:""}<strong>${h.pct}%</strong></button>`}).join(""):`<p style="color:var(--mut);margin:0">Nessun tentativo ancora.</p>`;
+ topbar();
+}
+let shown="";
+function show(id){for(const v of ["vHome","vQuiz","vRes"])$(v).classList.toggle("hide",v!==id);if(shown!==id)window.scrollTo(0,0);shown=id}
+function topbar(){
+ const q=ui.view==="quiz";
+ $("bHome").classList.toggle("hide",ui.view==="home");
+ $("bGrid").classList.toggle("hide",!q||quick());$("tBar").classList.toggle("hide",!q||quick());
+ $("tTimer").classList.toggle("hide",!(q&&timed()));$("bPause").classList.toggle("hide",!(q&&timed()));
+ $("tTitle").textContent=q?(quick()?(sess.lvl===3?"Migliorare":sess.lvl===2?"Errori":"Rapido")+(sess.top?" · "+TOP[sess.top]:""):sess.label):ui.view==="res"?"Risultato":"Simulatore PSM I";
+}
+
+/* ---------- start ---------- */
+function mkItem(q){return{id:q.id,why:sess&&sess.lvl===3?sess.why:null,seen:seenN(q.id),ord:q.y==="t"?[0,1]:shuf(q.o.map((_,i)=>i)),sel:[],flag:false,chk:false}}
+function begin(o){sess=Object.assign({i:0,start:Date.now(),runAt:null,pzDone:0},o);if(sess.left!=null)sess.total=sess.left;save();quiz()}
+function startExam(){
+ let pick;
+ const ord=a=>P.nf?prio(a):shuf(a);
+ if(P.xl){const hd=ord(Q.filter(q=>q.d)).slice(0,EXAM_N);pick=hd.concat(ord(Q.filter(q=>!q.d)).slice(0,EXAM_N-hd.length))}
+ else{
+  const base=Q.filter(q=>!q.d),c={};base.forEach(q=>c[q.t]=(c[q.t]||0)+1);
+  const quota={};let sum=0;ORD.forEach(t=>{quota[t]=Math.floor(EXAM_N*c[t]/base.length);sum+=quota[t]});
+  const rest=ORD.slice().sort((a,b)=>(EXAM_N*c[b]/base.length%1)-(EXAM_N*c[a]/base.length%1));
+  for(let i=0;sum<EXAM_N;i++,sum++)quota[rest[i%rest.length]]++;
+  pick=[];ORD.forEach(t=>pick=pick.concat(ord(base.filter(q=>q.t===t)).slice(0,quota[t])));
+ }
+ begin({mode:"exam",label:P.xl?"Esame · più complesse":"Esame classico",fb:false,items:shuf(pick).map(mkItem),left:EXAM_MS,pz:P.pz?20:0});
+}
+function startQuick(t,ids){
+ const lv=ids?2:P.ql;if(lv===2&&!ids)ids=wrongIds(t);
+ if(lv===2&&!ids.length){dialog("Nessun errore da rifare",t?"In "+TOP[t]+" non hai domande sbagliate da rifare.":"Non hai domande sbagliate da rifare.",[["Ok","btn",shut]]);return}
+ sess={mode:"quick",label:(lv===2?"Ripasso errori":"Avvio rapido"+(lv?" · complesse":""))+(t?" · "+TOP[t]:""),fb:!!P.qf,nf:lv!==2&&!!P.nf,lvl:lv,top:t||null,pool:ids||null,items:[],queue:lv===2?shuf(ids):[],asked:[],el:0,left:null,pz:0,i:0,start:Date.now(),runAt:null};
+ sess.items.push(mkItem(byId[nextId()]));save();quiz();
+}
+function nextId(){
+ if(sess.lvl===3){const p=pickTargeted();sess.asked.push(p.id);sess.why=p.why;return p.id}
+ if(sess.lvl===2){
+  if(!sess.queue.length){
+   const curId=sess.items.length?sess.items[sess.items.length-1].id:null;
+   let still=sess.pool.filter(id=>db.qs[id]&&db.qs[id].last===0);
+   if(!still.length)return null;
+   if(still.length>1)still=still.filter(id=>id!==curId);
+   sess.queue=shuf(still);
+  }
+  return sess.queue.shift();
+ }
+ if(!sess.queue.length){
+  const inTop=q=>!sess.top||q.t===sess.top,asked=new Set(sess.asked);
+  const pool=Q.filter(q=>inTop(q)&&(sess.lvl?q.d:!q.d));
+  let fresh=pool.filter(q=>!asked.has(q.id));
+  if(!fresh.length&&sess.lvl)fresh=Q.filter(q=>inTop(q)&&!asked.has(q.id));
+  if(!fresh.length){sess.asked=[];fresh=pool}
+  sess.queue=(sess.nf?prio(fresh):shuf(fresh)).map(q=>q.id);
+ }
+ const id=sess.queue.shift();sess.asked.push(id);return id;
+}
+
+/* ---------- quiz ---------- */
+let tick=null;
+function quiz(){ui.view="quiz";show("vQuiz");topbar();render();resumeT();clearInterval(tick);tick=setInterval(clock,1000);clock()}
+function clock(){
+ if(!sess||ui.view!=="quiz"||!timed())return;
+ const tm=$("tTimer");tm.style.opacity=sess.runAt?1:.5;
+ if(quick()){tm.textContent=fmt(elapsed());tm.classList.remove("warn");return}
+ const r=rem();tm.textContent=fmt(r);tm.classList.toggle("warn",r<5*60*1000&&r<sess.total/4);
+ if(r<=0)finish(true);
+}
+function render(){
+ const it=sess.items[sess.i],q=byId[it.id],N=sess.items.length,tr=sess.fb,qk=quick();
+ if(!qk)$("tBar").firstElementChild.style.width=((sess.i+1)/N*100)+"%";
+ if(qk){const done=sess.items.filter(i=>i.sel.length&&(!tr||i.chk)).length,ok=sess.items.filter(i=>i.chk&&same(i.sel,byId[i.id].a)).length;
+  $("qNum").textContent="Domanda "+(sess.i+1);$("qCount").textContent=sess.lvl===3?done+" fatte · "+ok+" giuste · fiducia "+((readiness()||{score:0}).score)+"%":sess.lvl===2?"da sistemare "+sess.pool.filter(id=>db.qs[id]&&db.qs[id].last===0).length:done+" fatte"+(tr?" · "+ok+" giuste":"")+(sess.nf?(sess.lvl===1&&!newLeft(1,sess.top)?" · complesse finite · nuove fedeli "+newLeft(0,sess.top):" · nuove rimaste "+newLeft(sess.lvl,sess.top)):"");}
+ else{$("qNum").textContent=(sess.i+1)+" / "+N;$("qCount").textContent=""}
+ $("qTag").textContent=TOP[q.t]+(q.d?" · complessa":"");
+ $("qWhy").textContent=it.why?"Perché: "+it.why:"";$("qWhy").classList.toggle("hide",!it.why);
+ const sn=it.seen==null?seenN(it.id):it.seen;$("qSeen").textContent=sn?"Vista "+sn+(sn===1?" volta":" volte"):"Nuova";$("qSeen").classList.toggle("new",!sn);
+ $("qHint").textContent=q.y==="m"?"Scegli "+q.a.length+" risposte":q.y==="t"?"Vero o falso":"Una risposta";
+ $("bFlag").classList.toggle("hide",qk);
+ $("bFlag").classList.toggle("on",it.flag);$("bFlag").textContent=it.flag?"Segnata":"Segna";
+ $("qText").innerHTML=esc(q.q)+(q.y==="m"?`<small>(choose ${WORD[q.a.length]})</small>`:"");
+ $("qOpts").innerHTML=it.ord.map(o=>{let c="op "+(q.y==="m"?"c":"r");const s=it.sel.includes(o),k=q.a.includes(o);
+  if(tr&&it.chk){c+=k&&s?" ok":s?" bad":k?" miss":""}else if(s)c+=" sel";
+  const mk=tr&&it.chk?(k&&s?"✓":s?"✕":""):(s&&q.y==="m"?"✓":"");
+  return `<button class="${c}" data-o="${o}" ${tr&&it.chk?"aria-disabled=true":""}><span class="mk">${mk}</span><span>${esc(q.o[o])}</span></button>`}).join("");
+ $("qFb").innerHTML=tr&&it.chk?fb(q,same(it.sel,q.a)):"";
+ const a=$("bPrev"),b=$("bNext");
+ if(qk){a.textContent="Smetti";a.disabled=false}else{a.textContent="Indietro";a.disabled=sess.i===0}
+ if(tr&&!it.chk&&q.y==="m"){b.textContent="Verifica";b.disabled=!it.sel.length}
+ else if(qk){b.textContent="Avanti";b.disabled=!it.sel.length}
+ else{b.disabled=false;b.textContent=sess.i===N-1?(tr?"Vedi il risultato":"Consegna"):"Avanti"}
+}
+function fb(q,ok){return `<div class="fb ${ok?"ok":"no"}"><b>${ok?"Corretto":"Sbagliato"}</b><p>${esc(q.e)}</p><a class="ref" href="${GUIDE}#${ANC[q.r]}" target="_blank" rel="noopener">Scrum Guide: ${esc(REF[q.r])} ↗</a></div>`}
+function pick(o){
+ const it=sess.items[sess.i],q=byId[it.id];
+ if(sess.fb&&it.chk)return;
+ if(q.y==="m")it.sel=it.sel.includes(o)?it.sel.filter(x=>x!==o):it.sel.concat(o);
+ else it.sel=[o];
+ if(sess.fb&&q.y!=="m")check(it);
+ save();render();
+ if(sess.fb&&it.chk)setTimeout(()=>$("qFb").scrollIntoView({behavior:"smooth",block:"nearest"}),50);
+}
+function check(it){it.chk=true;record(it.id,same(it.sel,byId[it.id].a))}
+function next(){
+ const it=sess.items[sess.i],q=byId[it.id];
+ if(sess.fb&&!it.chk&&q.y==="m"){check(it);save();render();$("qFb").scrollIntoView({behavior:"smooth",block:"nearest"});return}
+ if(quick()){
+  if(!it.sel.length)return;
+  if(!it.chk&&!it.rec){record(it.id,same(it.sel,q.a));it.rec=true}
+  if(sess.i===sess.items.length-1){const id=nextId();
+   if(id==null){finish(false);dialog("Errori sistemati","Hai risposto correttamente a tutte le domande che avevi sbagliato.",[["Vedi il riepilogo","btn",shut]]);return}
+   sess.items.push(mkItem(byId[id]))}
+  sess.i++;save();render();window.scrollTo(0,0);return}
+ if(sess.i<sess.items.length-1){
+  sess.i++;save();render();window.scrollTo(0,0);
+  if(sess.pz&&sess.i%sess.pz===0&&sess.i/sess.pz>sess.pzDone){sess.pzDone=sess.i/sess.pz;pauseNow(true)}
+  return}
+ sess.fb?finish(false):confirmSubmit();
+}
+function prev(){
+ if(quick()){
+  const n=sess.items.filter(i=>i.sel.length).length;
+  dialog("Smettere qui?",n?`Hai risposto a ${n} domande in ${fmt(elapsed())}. Ti mostro il riepilogo e cosa ripassare.`:"Non hai ancora risposto a nessuna domanda.",
+   [[n?"Vedi il riepilogo":"Esci","btn",()=>{shut();finish(false)}],["Continua","btn alt",shut]]);return}
+ if(sess.i>0){sess.i--;save();render();window.scrollTo(0,0)}
+}
+function pauseNow(block){
+ pauseT();
+ const done=sess.items.filter(i=>i.sel.length).length,N=sess.items.length;
+ const t=block?`Fine blocco ${sess.pzDone} di ${Math.ceil(N/sess.pz)}`:"In pausa";
+ const info=quick()?`${done} domande · ${fmt(elapsed())}`:`${done} di ${N} risposte${sess.left!=null?" · "+fmt(rem())+" rimasti":""}`;
+ dialog(t,`Timer fermo. ${info}. Puoi anche chiudere l'app: ritrovi tutto com'era.`,
+  [["Continua","btn",()=>{shut();resumeT();clock()}],["Esci, riprendo dopo","btn alt",()=>{shut();clearInterval(tick);home()}]],true);
+}
+function confirmSubmit(){
+ const un=sess.items.filter(i=>!i.sel.length).length,fl=sess.items.filter(i=>i.flag).length;
+ dialog("Consegnare?",(un?un+" domande senza risposta. ":"Hai risposto a tutte le domande. ")+(fl?fl+" segnate da rivedere.":""),[["Consegna","btn",()=>{shut();finish(false)}],["Torna alle domande","btn alt",shut]]);
+}
+function finish(timeout){
+ clearInterval(tick);pauseT();
+ const qk=quick(),items=qk?sess.items.filter(i=>i.sel.length):sess.items,isT=!qk&&sess.left!=null;
+ if(!items.length){sess=null;save();home();return}
+ const per={};ORD.forEach(t=>per[t]=[0,0]);let c=0;
+ items.forEach(it=>{const q=byId[it.id],ok=same(it.sel,q.a);per[q.t][1]++;if(ok){per[q.t][0]++;c++}
+  if(!it.chk&&!it.rec&&(!qk||it.sel.length))record(it.id,ok)});
+ const n=items.length,pct=Math.round(c/n*100),dur=qk?elapsed():isT?sess.total-Math.max(0,sess.left):Date.now()-sess.start;
+ const h={d:Date.now(),mode:sess.mode,label:sess.label,timed:isT,n,c,pct,pass:pct>=PASS,dur,to:!!timeout,per,items:items.map(i=>[i.id,i.sel,i.flag?1:0,i.ord])};
+ db.hist.unshift(h);db.hist=db.hist.slice(0,60);sess=null;save();cloudHist(h);
+ ui.filt="no";result(h);
+ if(timeout)dialog("Tempo scaduto","Le risposte date finora sono state consegnate.",[["Vedi il risultato","btn",shut]]);
+}
+
+/* ---------- results ---------- */
+function result(h){
+ ui.view="res";ui.res=h;show("vRes");topbar();
+ const gr=h.mode==="exam"||h.timed;
+ $("sPct").textContent=h.pct+"%";
+ $("sVer").textContent=gr?(h.pass?"Superato":"Non superato"):h.n+" domande fatte";
+ $("sSub").textContent=h.c+" giuste su "+h.n+" · "+fmt(h.dur)+(h.to?" · tempo scaduto":"")+(gr?" · soglia "+PASS+"%":"");
+ $("sTop").innerHTML=ORD.filter(t=>h.per[t][1]).map(t=>{const[c,n]=h.per[t],p=Math.round(c/n*100);
+  return `<div class="tr"><span>${TOP[t]}</span><span class="t"><i class="${p<PASS?"lo":""}" style="width:${p}%"></i></span><em>${c}/${n}</em></div>`}).join("");
+ $("sAdv").innerHTML=advice();
+ const wr=h.items.filter(r=>byId[r[0]]&&!same(r[1],byId[r[0]].a)).map(r=>r[0]);
+ $("bRedo").classList.toggle("hide",!wr.length);$("bRedo").textContent=wr.length===1?"Rifai la sbagliata":"Rifai le "+wr.length+" sbagliate";$("bRedo").onclick=()=>guard(()=>startQuick(null,wr));
+ review();
+}
+function review(){
+ const h=ui.res,F=[["no","Sbagliate"],["fl","Segnate"],["all","Tutte"]].filter(f=>f[0]!=="fl"||h.mode!=="quick");
+ const rows=h.items.map((r,i)=>({i,q:byId[r[0]],sel:r[1],fl:r[2],ord:r[3]})).filter(r=>r.q);
+ const vis=rows.filter(r=>ui.filt==="all"||(ui.filt==="fl"?r.fl:!same(r.sel,r.q.a)));
+ $("sF").innerHTML=F.map(([k,l])=>{const n=k==="all"?rows.length:k==="fl"?rows.filter(r=>r.fl).length:rows.filter(r=>!same(r.sel,r.q.a)).length;return `<button class="chip${ui.filt===k?" on":""}" data-f="${k}">${l} ${n}</button>`}).join("");
+ $("sList").innerHTML=vis.length?vis.map(r=>{const q=r.q,ok=same(r.sel,q.a);
+  return `<div class="rv"><div class="qh" style="padding:0"><span class="num">${r.i+1}</span><span class="tag">${TOP[q.t]}</span>${r.sel.length?"":"<span>Senza risposta</span>"}</div><h3>${esc(q.q)}${q.y==="m"?` <span style="color:var(--mut)">(choose ${WORD[q.a.length]})</span>`:""}</h3><div class="opts">${r.ord.map(o=>{const s=r.sel.includes(o),k=q.a.includes(o);
+   return `<div class="op ${q.y==="m"?"c":"r"}${k&&s?" ok":s?" bad":k?" miss":""}"><span class="mk">${k&&s?"✓":s?"✕":""}</span><span>${esc(q.o[o])}</span></div>`}).join("")}</div>${fb(q,ok)}</div>`}).join(""):`<p style="color:var(--mut)">Niente da mostrare qui.</p>`;
+}
+
+
+/* ---------- transfer progress ---------- */
+function mergeData(d){
+ if(!d||typeof d!=="object")throw 0;
+ Object.entries(d.qs||{}).forEach(([k,v])=>{if(v&&typeof v.n==="number"&&(!db.qs[k]||v.n>db.qs[k].n))db.qs[k]={n:v.n,w:v.w|0,last:v.last}});
+ const map={};db.hist.forEach(h=>map[h.d]=h);let added=[];
+ (d.hist||[]).forEach(h=>{if(h&&h.d&&h.items&&!map[h.d]){map[h.d]=h;added.push(h)}});
+ db.hist=Object.values(map).sort((a,b)=>b.d-a.d).slice(0,60);
+ save();added.forEach(cloudHist);return added.length;
+}
+function transferUI(){
+ const code=btoa(unescape(encodeURIComponent(JSON.stringify({v:1,qs:db.qs,hist:db.hist}))));
+ $("sh").innerHTML=`<h2>Trasferisci i progressi</h2><p>Usalo per passare statistiche e storico tra la versione in Claude e quella offline. I dati vengono uniti, non sostituiti.</p>
+ <div class="lbl">1 · Da qui: copia il codice</div><button class="btn" data-t="copy">Copia i miei dati</button>
+ <div class="lbl" style="margin-top:16px">2 · Nell'altra versione: incolla il codice</div>
+ <textarea id="trIn" rows="3" style="width:100%;font:16px/1.4 inherit;border:1.5px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);color:var(--ink)" placeholder="Incolla qui il codice"></textarea>
+ <div class="sha" style="margin-top:10px"><button class="btn y" data-t="paste">Unisci i dati</button><button class="btn alt" data-t="close">Chiudi</button></div><p id="trMsg" class="note"></p>`;
+ $("sh").onclick=async e=>{const b=e.target.closest("[data-t]");if(!b)return;const k=b.dataset.t,m=$("trMsg");
+  if(k==="close"){shut();home()}
+  else if(k==="copy"){try{await navigator.clipboard.writeText(code);m.textContent="Codice copiato. Ora aprilo nell'altra versione e incollalo."}catch(_){ $("trIn").value=code;$("trIn").select();m.textContent="Copia non riuscita: il codice è nel riquadro, selezionalo e copialo a mano."}}
+  else if(k==="paste"){try{const d=JSON.parse(decodeURIComponent(escape(atob($("trIn").value.trim()))));const n=mergeData(d);m.textContent="Fatto: dati uniti"+(n?", "+n+(n===1?" tentativo aggiunto":" tentativi aggiunti")+" allo storico.":".");$("trIn").value=""}catch(_){m.textContent="Codice non valido: ricopialo per intero."}}};
+ $("ov").classList.remove("hide");
+}
+
+/* ---------- dialogs ---------- */
+function dialog(t,p,btns,lock){
+ ui.lock=!!lock;
+ $("sh").innerHTML=`<h2>${esc(t)}</h2><p>${esc(p)}</p><div class="sha">${btns.map((b,i)=>`<button class="${b[1]}" data-b="${i}">${esc(b[0])}</button>`).join("")}</div>`;
+ $("sh").onclick=e=>{const b=e.target.closest("[data-b]");if(b)btns[+b.dataset.b][2]()};
+ $("ov").classList.remove("hide");
+}
+function shut(){$("ov").classList.add("hide");$("sh").onclick=null;ui.lock=false}
+function grid(){
+ const tr=sess.fb;
+ $("sh").innerHTML=`<h2>Tutte le domande</h2><div class="leg"><span>Grigio: risposta data</span><span>Pallino giallo: segnata</span>${tr?"<span>Verde/rosso: esito</span>":""}</div><div class="grid">${sess.items.map((it,i)=>{let c="gc";if(tr&&it.chk)c+=same(it.sel,byId[it.id].a)?" ok":" no";else if(it.sel.length)c+=" a";if(it.flag)c+=" f";if(i===sess.i)c+=" cur";return `<button class="${c}" data-g="${i}">${i+1}</button>`}).join("")}</div><div class="sha"><button class="btn" data-x="sub">${tr?"Termina e vedi il risultato":"Consegna"}</button><button class="btn alt" data-x="close">Chiudi</button></div>`;
+ $("sh").onclick=e=>{const g=e.target.closest("[data-g]"),x=e.target.closest("[data-x]");
+  if(g){sess.i=+g.dataset.g;save();shut();render();window.scrollTo(0,0)}
+  else if(x){shut();if(x.dataset.x==="sub")confirmSubmit()}};
+ $("ov").classList.remove("hide");
+}
+
+/* ---------- events ---------- */
+const guard=fn=>sess?dialog("Hai una sessione in pausa","Iniziando ora, quella in pausa verrà persa.",[["Inizia comunque","btn",()=>{shut();fn()}],["Annulla","btn alt",shut]]):fn();
+$("bExam").onclick=()=>guard(startExam);
+$("bQuick").onclick=()=>guard(()=>startQuick(null));
+$("bResume").onclick=()=>{if(sess.left!=null&&!quick()&&rem()<=0)finish(true);else quiz()};
+$("vHome").addEventListener("click",e=>{const b=e.target.closest("[data-qf],[data-ql],[data-xl]");if(!b)return;const d=b.dataset;
+ if(d.qf!=null)P.qf=+d.qf;if(d.ql!=null)P.ql=+d.ql;if(d.xl!=null)P.xl=+d.xl;save();home()});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-rq]");if(b)guard(()=>startQuick(b.dataset.rq));const g=e.target.closest("[data-go]");if(g)guard(g.dataset.go==="exam"?startExam:startImprove)});
+$("oPz").onchange=e=>{P.pz=e.target.checked?1:0;save()};
+for(const i of ["oNfQ","oNfX"])$(i).onchange=e=>{P.nf=e.target.checked?1:0;save();home()};
+$("hist").onclick=e=>{const b=e.target.closest("[data-h]");if(b){ui.filt="no";result(db.hist[+b.dataset.h])}};
+$("bTransfer").onclick=transferUI;
+$("bReset").onclick=()=>dialog("Cancellare tutto?","Storico dei tentativi e statistiche per domanda verranno eliminati.",[["Cancella","btn",()=>{const old=db.hist;db={hist:[],qs:{}};save();cloudReset(old);shut();home()}],["Annulla","btn alt",shut]]);
+$("qOpts").onclick=e=>{const b=e.target.closest("[data-o]");if(b)pick(+b.dataset.o)};
+$("bFlag").onclick=()=>{const it=sess.items[sess.i];it.flag=!it.flag;save();render()};
+$("bPrev").onclick=prev;
+$("bNext").onclick=next;
+$("bGrid").onclick=grid;
+$("bPause").onclick=()=>pauseNow(false);
+$("bHome").onclick=()=>{if(ui.view==="quiz"){pauseT();shut();clearInterval(tick)}home()};
+$("sF").onclick=e=>{const b=e.target.closest("[data-f]");if(b){ui.filt=b.dataset.f;review()}};
+$("bAgain").onclick=()=>ui.res&&ui.res.mode==="exam"?startExam():ui.res&&ui.res.label==="Parti per migliorare"?startImprove():startQuick(null);
+$("bBack").onclick=home;
+$("ov").onclick=e=>{if(e.target.id==="ov"&&!ui.lock)shut()};
+document.addEventListener("visibilitychange",()=>{
+ if(ui.view!=="quiz"||!timed())return;
+ if(document.hidden){if(sess.runAt){pauseT();pauseNow(false)}}else clock()});
+addEventListener("pagehide",()=>{if(ui.view==="quiz")pauseT();cloudFlush()});
+
+const H=window.claude&&window.claude.hot;
+if(H&&H.snapshot)H.snapshot(()=>({db,sess}));
+const boot=d=>{
+ load();
+ if(d&&d.db&&!db.hist.length&&!Object.keys(db.qs).length){db=Object.assign(db,d.db);sess=d.sess||sess}
+ if(db.pref2)P=Object.assign(P,db.pref2);
+ if(sess&&sess.left===undefined){
+  if(sess.mode==="exam"){sess.left=Math.max(0,(sess.end||Date.now())-Date.now());sess.total=EXAM_MS;sess.fb=false;sess.label="Esame classico";sess.pz=0;sess.pzDone=0}
+  else{sess.left=null;sess.fb=true;sess.mode="custom";sess.label="Studio"}}
+ if(sess)sess.runAt=null;
+ if(sess&&(!sess.items.length||sess.i>=sess.items.length))sess=null;
+ C.sj=J(sess);
+ home();setSync(0);cloudInit()};
+H&&H.ready?H.ready(boot):boot(H&&H.data);
+}
+</script>
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
+</body>
+</html>
